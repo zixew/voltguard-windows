@@ -4,7 +4,7 @@ using System.Windows.Media.Animation;
 
 namespace VoltGuard.App.Controls;
 
-public partial class LiquidBatteryCell : UserControl
+public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
 {
     private const double InnerMaxHeight = 113.0;
 

@@ -6,7 +6,7 @@ using Size = System.Windows.Size;
 
 namespace VoltGuard.App.Controls;
 
-public partial class HealthGaugeRing : UserControl
+public partial class HealthGaugeRing : System.Windows.Controls.UserControl
 {
     public static readonly DependencyProperty HealthPercentProperty =
         DependencyProperty.Register(nameof(HealthPercent), typeof(double), typeof(HealthGaugeRing),
