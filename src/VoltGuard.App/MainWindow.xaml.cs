@@ -1,5 +1,8 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using VoltGuard.App.ViewModels;
 using VoltGuard.Domain;
 
@@ -23,6 +26,24 @@ public partial class MainWindow : Window
         Hide();
     }
 
+    private void OnTabSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, MainTabs)) return;
+
+        var fade = new DoubleAnimation(0.55, 1.0, TimeSpan.FromMilliseconds(210))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        var slide = new DoubleAnimation(8.0, 0.0, TimeSpan.FromMilliseconds(210))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        MainTabs.BeginAnimation(OpacityProperty, fade);
+        TabSlideTransform.BeginAnimation(TranslateTransform.YProperty, slide);
+    }
+
+    private void OnBatteryCellLimitChanged(int newLimit) => _vm.ApplyLimitPreset(newLimit);
+    private void OnCycleThemeClick(object sender, RoutedEventArgs e) => _vm.CycleThemeCommand();
     private void OnTopUpClick(object sender, RoutedEventArgs e) => _vm.ToggleTopUpCommand();
     private void OnToggleGuardClick(object sender, RoutedEventArgs e) => _vm.ToggleLimitCommand();
     private void OnPreset60Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(60);

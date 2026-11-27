@@ -1,0 +1,55 @@
+<UserControl x:Class="VoltGuard.App.Controls.PowerTopologyCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Height="86">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Node 1: AC Adapter -->
+        <Border Grid.Column="0" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="10" Padding="12,8" MinWidth="92">
+            <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="&#xE83E;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="AC Adapter" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,3,0,1"/>
+                <TextBlock x:Name="AcLabel" Text="Connected" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Flow 1 -->
+        <Canvas x:Name="LeftFlowCanvas" Grid.Column="1" Height="24" VerticalAlignment="Center" Margin="6,0">
+            <Line X1="0" Y1="12" X2="120" Y2="12" Stroke="{DynamicResource BorderHairBrush}" StrokeThickness="2" StrokeDashArray="4,3"/>
+            <Ellipse x:Name="LeftDot1" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Canvas.Top="8.5"/>
+            <Ellipse x:Name="LeftDot2" Width="5" Height="5" Fill="{DynamicResource AccentBrush}" Opacity="0.55" Canvas.Top="9.5"/>
+        </Canvas>
+
+        <!-- Node 2: System -->
+        <Border Grid.Column="2" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.2" CornerRadius="10" Padding="12,8" MinWidth="92">
+            <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="&#xE7F4;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="System" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,3,0,1"/>
+                <TextBlock x:Name="SystemLabel" Text="Guard" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Flow 2 -->
+        <Canvas x:Name="RightFlowCanvas" Grid.Column="3" Height="24" VerticalAlignment="Center" Margin="6,0">
+            <Line X1="0" Y1="12" X2="120" Y2="12" Stroke="{DynamicResource BorderHairBrush}" StrokeThickness="2" StrokeDashArray="4,3"/>
+            <Ellipse x:Name="RightDot1" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Canvas.Top="8.5"/>
+            <Ellipse x:Name="RightDot2" Width="5" Height="5" Fill="{DynamicResource AccentBrush}" Opacity="0.55" Canvas.Top="9.5"/>
+        </Canvas>
+
+        <!-- Node 3: Battery -->
+        <Border Grid.Column="4" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="10" Padding="12,8" MinWidth="92">
+            <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="&#xE83F;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="Battery" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,3,0,1"/>
+                <TextBlock x:Name="BatteryLabel" Text="80%" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

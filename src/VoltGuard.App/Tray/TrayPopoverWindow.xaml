@@ -36,6 +36,7 @@
                                                 Percentage="{Binding Telemetry.Percentage}"
                                                 LimitPercent="{Binding ChargeLimitPercent}"
                                                 HasBattery="{Binding Telemetry.HasBattery}"
+                                                IsActiveFlow="{Binding IsPowerFlowActive}"
                                                 StatusText="{Binding PowerShortLabel}"
                                                 Margin="0,0,14,0"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">

@@ -48,6 +48,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<EnergyProcessEntry> FilteredProcesses { get; } = [];
     public ObservableCollection<ScheduleRule> Schedules { get; } = [];
     public ObservableCollection<string> UpdateChangelog { get; } = [];
+    public ObservableCollection<double> WattageHistory { get; } = [];
+    public ObservableCollection<double> TemperatureHistory { get; } = [];
 
     private IReadOnlyList<EnergyProcessEntry> _allProcesses = [];
 
@@ -246,8 +248,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _settingsStore.Save(_settings);
             ThemeSettingsChanged?.Invoke(_settings);
             OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedThemeLabel));
             OnPropertyChanged(nameof(AccentHex));
         }
+    }
+
+    public string SelectedThemeLabel => _settings.Theme switch
+    {
+        AppThemeMode.PaperLight => "Paper Light",
+        AppThemeMode.NordicMist => "Nordic Mist",
+        AppThemeMode.MidnightAmber => "Midnight Amber",
+        _ => "Obsidian Slate"
+    };
+
+    public bool IsPowerFlowActive => _telemetry.HasBattery && (_telemetry.IsCharging || Math.Abs(_telemetry.PowerWatts) > 0.5);
+
+    public void CycleThemeCommand()
+    {
+        SelectedTheme = _settings.Theme switch
+        {
+            AppThemeMode.ObsidianSlate => AppThemeMode.PaperLight,
+            AppThemeMode.PaperLight => AppThemeMode.NordicMist,
+            AppThemeMode.NordicMist => AppThemeMode.MidnightAmber,
+            _ => AppThemeMode.ObsidianSlate
+        };
     }
 
     public string AccentHex
@@ -569,6 +593,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(Calibration));
         }
 
+        if (telemetry.HasBattery)
+        {
+            WattageHistory.Add(Math.Round(Math.Abs(telemetry.PowerWatts), 1));
+            if (WattageHistory.Count > 30) WattageHistory.RemoveAt(0);
+
+            if (telemetry.TemperatureCelsius > 0)
+            {
+                TemperatureHistory.Add(Math.Round(telemetry.TemperatureCelsius, 1));
+                if (TemperatureHistory.Count > 30) TemperatureHistory.RemoveAt(0);
+            }
+        }
+
         _guardStatus = policy.EvaluateStatus(_telemetry, _isSailingHolding, _calibration.Stage);
 
         if (_guardStatus != _lastNotifiedStatus && telemetry.HasBattery)
@@ -581,6 +617,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         OnPropertyChanged(nameof(Telemetry));
+        OnPropertyChanged(nameof(IsPowerFlowActive));
         OnPropertyChanged(nameof(GuardStatus));
         OnPropertyChanged(nameof(BatteryLevelHeadline));
         OnPropertyChanged(nameof(PowerShortLabel));

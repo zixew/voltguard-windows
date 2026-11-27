@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:VoltGuard.App.Controls"
         Title="VoltGuard"
-        Width="960" Height="640" MinWidth="820" MinHeight="560"
+        Width="980" Height="680" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
@@ -45,8 +45,14 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Bottom Quick Actions -->
+                <!-- Bottom Quick Actions + 1-Click Theme Switcher -->
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Button Style="{DynamicResource SecondaryButtonStyle}" Click="OnCycleThemeClick" Margin="0,0,0,8" Padding="10,6">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding SelectedThemeLabel, StringFormat=Theme: {0}}" FontSize="11" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <Button Content="Top Up to 100%" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" Margin="0,0,0,8"/>
                     <TextBlock Text="{Binding CurrentVersionLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
                 </StackPanel>
@@ -130,54 +136,78 @@
             </DockPanel>
         </Border>
 
-        <!-- Content Tabs -->
-        <TabControl Grid.Column="1" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
+        <!-- Content Tabs with Smooth Fade+Slide Transition -->
+        <TabControl x:Name="MainTabs" Grid.Column="1" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
+                    SelectionChanged="OnTabSelectionChanged"
                     Focusable="False" Background="Transparent" BorderThickness="0" Padding="24">
+            <TabControl.RenderTransform>
+                <TranslateTransform x:Name="TabSlideTransform" Y="0"/>
+            </TabControl.RenderTransform>
             <TabControl.ItemContainerStyle>
                 <Style TargetType="TabItem">
                     <Setter Property="Visibility" Value="Collapsed"/>
                 </Style>
             </TabControl.ItemContainerStyle>
 
-            <!-- 0: Overview (macOS parity: LiquidBatteryCell + HealthGaugeRing + Profiles + Windows Power Plans) -->
+            <!-- 0: Overview -->
             <TabItem>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel MaxWidth="1100">
                         <TextBlock Text="Overview" FontSize="24" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock Text="{Binding OemNote}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                        <TextBlock Text="{Binding OemNote}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
-                        <!-- Hero Card: Liquid Battery Cell + Live Power Flow -->
+                        <!-- Hero Card: Interactive Wave LiquidBatteryCell + PowerTopologyCard -->
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <controls:LiquidBatteryCell Grid.Column="0"
-                                                            Percentage="{Binding Telemetry.Percentage}"
-                                                            LimitPercent="{Binding ChargeLimitPercent}"
-                                                            HasBattery="{Binding Telemetry.HasBattery}"
-                                                            StatusText="{Binding PowerShortLabel}"
-                                                            Margin="0,0,20,0"/>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding GuardStatus}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding LimitSummaryText}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,8" TextWrapping="Wrap"/>
-                                    <WrapPanel>
-                                        <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6">
-                                            <TextBlock Text="{Binding PowerFlowText}" FontSize="12" FontWeight="SemiBold"/>
-                                        </Border>
-                                        <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6">
-                                            <TextBlock Text="{Binding TemperatureText}" FontSize="12" FontWeight="SemiBold"/>
-                                        </Border>
-                                        <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,6">
-                                            <TextBlock Text="{Binding VoltageText}" FontSize="12" FontWeight="SemiBold"/>
-                                        </Border>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Grid>
+                            <StackPanel>
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <controls:LiquidBatteryCell Grid.Column="0"
+                                                                Percentage="{Binding Telemetry.Percentage}"
+                                                                LimitPercent="{Binding ChargeLimitPercent}"
+                                                                HasBattery="{Binding Telemetry.HasBattery}"
+                                                                IsActiveFlow="{Binding IsPowerFlowActive}"
+                                                                StatusText="{Binding PowerShortLabel}"
+                                                                LimitChanged="OnBatteryCellLimitChanged"
+                                                                Margin="0,0,20,0"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding GuardStatus}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding LimitSummaryText}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,8" TextWrapping="Wrap"/>
+                                        <WrapPanel>
+                                            <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6">
+                                                <TextBlock Text="{Binding PowerFlowText}" FontSize="12" FontWeight="SemiBold"/>
+                                            </Border>
+                                            <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6">
+                                                <TextBlock Text="{Binding TemperatureText}" FontSize="12" FontWeight="SemiBold"/>
+                                            </Border>
+                                            <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,6">
+                                                <TextBlock Text="{Binding VoltageText}" FontSize="12" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </WrapPanel>
+                                        <TextBlock Text="Tip: Drag vertically on the battery cell to adjust your charge cap." FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <controls:PowerTopologyCard IsAcConnected="{Binding Telemetry.IsAcConnected}"
+                                                              IsCharging="{Binding Telemetry.IsCharging}"
+                                                              BatteryText="{Binding BatteryLevelHeadline}"
+                                                              SystemText="{Binding SidebarWattageLabel}"/>
+                            </StackPanel>
                         </Border>
 
-                        <!-- Metrics Grid: Health Gauge Ring + Battery Condition + Windows Power Plans -->
+                        <!-- Live Sparkline Trends -->
+                        <UniformGrid Columns="2" Margin="0,0,0,14">
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,7,0">
+                                <controls:TelemetrySparkline Title="Live Power Flow Trend" UnitSuffix="W" Samples="{Binding WattageHistory}"/>
+                            </Border>
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="7,0,0,0">
+                                <controls:TelemetrySparkline Title="Live Thermal Trend" UnitSuffix="°C" Samples="{Binding TemperatureHistory}"/>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Metrics Grid: Health Gauge Ring + Recommended Profiles + Windows Power Plans -->
                         <UniformGrid Columns="3" Margin="0,0,0,14">
                             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,7,0">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -212,24 +242,6 @@
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
-
-                        <!-- Quick Guard Bar -->
-                        <Border Style="{StaticResource CardBorderStyle}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock Text="Daily Charge Guard" FontSize="15" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Pause/resume charge guard or trigger an immediate 100% travel top-up." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                                </StackPanel>
-                                <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                    <Button Content="Top Up 100%" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" Margin="0,4,8,4"/>
-                                    <Button Content="Toggle Guard" Style="{DynamicResource PrimaryButtonStyle}" Click="OnToggleGuardClick" Margin="0,4,0,4"/>
-                                </WrapPanel>
-                            </Grid>
-                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -326,10 +338,11 @@
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,8">
+                                <DockPanel Margin="0,0,0,10">
                                     <TextBlock Text="Guided 5-Stage Calibration" FontSize="16" FontWeight="SemiBold"/>
                                     <TextBlock Text="{Binding Calibration.Stage}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
                                 </DockPanel>
+                                <controls:CalibrationProgressView Stage="{Binding Calibration.Stage}" Margin="0,0,0,10"/>
                                 <TextBlock Text="{Binding Calibration.StatusMessage}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                 <WrapPanel>
                                     <Button Content="Start Calibration" Style="{DynamicResource PrimaryButtonStyle}" Click="OnStartCalibrationClick" Margin="0,0,8,0"/>
@@ -363,7 +376,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 4: Appearance (4 macOS Theme Presets + Accent Swatches + Corner Radius) -->
+            <!-- 4: Appearance (Mini-UI Swatch Preview Cards matching macOS themeSwatchCard) -->
             <TabItem>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel MaxWidth="1100">
@@ -371,12 +384,95 @@
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="Theme Presets" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <TextBlock Text="Theme Presets" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
                                 <UniformGrid Columns="4">
-                                    <Button Content="Obsidian Slate" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,6,0" Click="OnThemeObsidianClick"/>
-                                    <Button Content="Paper Light" Style="{DynamicResource SecondaryButtonStyle}" Margin="3,0" Click="OnThemePaperClick"/>
-                                    <Button Content="Nordic Mist" Style="{DynamicResource SecondaryButtonStyle}" Margin="3,0" Click="OnThemeNordicClick"/>
-                                    <Button Content="Midnight Amber" Style="{DynamicResource SecondaryButtonStyle}" Margin="6,0,0,0" Click="OnThemeAmberClick"/>
+                                    <!-- Obsidian Slate Swatch -->
+                                    <Button Style="{DynamicResource SecondaryButtonStyle}" Padding="8" Margin="0,0,6,0" Click="OnThemeObsidianClick">
+                                        <StackPanel Width="110">
+                                            <Border Height="48" Background="#12151A" BorderBrush="#2D3542" BorderThickness="1" CornerRadius="6" ClipToBounds="True" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Background="#1B2028" Padding="4">
+                                                        <StackPanel>
+                                                            <Border Height="3" Background="#10B981" CornerRadius="1.5" Margin="0,2"/>
+                                                            <Border Height="2.5" Background="#A3ACB9" Opacity="0.5" CornerRadius="1" Margin="0,3"/>
+                                                            <Border Height="2.5" Background="#A3ACB9" Opacity="0.5" CornerRadius="1" Margin="0,2"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border Grid.Column="1" Margin="5" Background="#1B2028" CornerRadius="3" Padding="4">
+                                                        <Border Width="18" Height="3" Background="#10B981" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="Obsidian Slate" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <!-- Paper Light Swatch -->
+                                    <Button Style="{DynamicResource SecondaryButtonStyle}" Padding="8" Margin="3,0" Click="OnThemePaperClick">
+                                        <StackPanel Width="110">
+                                            <Border Height="48" Background="#F5F6F8" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="6" ClipToBounds="True" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Background="#FFFFFF" Padding="4">
+                                                        <StackPanel>
+                                                            <Border Height="3" Background="#047857" CornerRadius="1.5" Margin="0,2"/>
+                                                            <Border Height="2.5" Background="#4B5563" Opacity="0.45" CornerRadius="1" Margin="0,3"/>
+                                                            <Border Height="2.5" Background="#4B5563" Opacity="0.45" CornerRadius="1" Margin="0,2"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border Grid.Column="1" Margin="5" Background="#FFFFFF" CornerRadius="3" Padding="4">
+                                                        <Border Width="18" Height="3" Background="#047857" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="Paper Light" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <!-- Nordic Mist Swatch -->
+                                    <Button Style="{DynamicResource SecondaryButtonStyle}" Padding="8" Margin="3,0" Click="OnThemeNordicClick">
+                                        <StackPanel Width="110">
+                                            <Border Height="48" Background="#161B22" BorderBrush="#35404F" BorderThickness="1" CornerRadius="6" ClipToBounds="True" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Background="#212832" Padding="4">
+                                                        <StackPanel>
+                                                            <Border Height="3" Background="#2DD4BF" CornerRadius="1.5" Margin="0,2"/>
+                                                            <Border Height="2.5" Background="#9AA7B8" Opacity="0.5" CornerRadius="1" Margin="0,3"/>
+                                                            <Border Height="2.5" Background="#9AA7B8" Opacity="0.5" CornerRadius="1" Margin="0,2"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border Grid.Column="1" Margin="5" Background="#212832" CornerRadius="3" Padding="4">
+                                                        <Border Width="18" Height="3" Background="#2DD4BF" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="Nordic Mist" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <!-- Midnight Amber Swatch -->
+                                    <Button Style="{DynamicResource SecondaryButtonStyle}" Padding="8" Margin="6,0,0,0" Click="OnThemeAmberClick">
+                                        <StackPanel Width="110">
+                                            <Border Height="48" Background="#141210" BorderBrush="#3A3229" BorderThickness="1" CornerRadius="6" ClipToBounds="True" Margin="0,0,0,6">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Background="#211D18" Padding="4">
+                                                        <StackPanel>
+                                                            <Border Height="3" Background="#F59E0B" CornerRadius="1.5" Margin="0,2"/>
+                                                            <Border Height="2.5" Background="#B8ADA0" Opacity="0.5" CornerRadius="1" Margin="0,3"/>
+                                                            <Border Height="2.5" Background="#B8ADA0" Opacity="0.5" CornerRadius="1" Margin="0,2"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border Grid.Column="1" Margin="5" Background="#211D18" CornerRadius="3" Padding="4">
+                                                        <Border Width="18" Height="3" Background="#F59E0B" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="Midnight Amber" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                 </UniformGrid>
                             </StackPanel>
                         </Border>

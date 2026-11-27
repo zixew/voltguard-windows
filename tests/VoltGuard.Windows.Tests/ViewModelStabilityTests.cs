@@ -26,14 +26,21 @@ public class ViewModelStabilityTests
             Assert.Equal(theme, vm.SelectedTheme);
         }
 
+        vm.SelectedTheme = AppThemeMode.ObsidianSlate;
+        vm.CycleThemeCommand();
+        Assert.Equal(AppThemeMode.PaperLight, vm.SelectedTheme);
+
         for (var i = 0; i < 300; i++)
         {
             var snap = i % 2 == 0
-                ? BatteryTelemetry.Empty with { Percentage = 50 + (i % 51), HasBattery = true, IsAcConnected = true, TemperatureCelsius = 32.0 + (i % 10) }
+                ? BatteryTelemetry.Empty with { Percentage = 50 + (i % 51), HasBattery = true, IsAcConnected = true, TemperatureCelsius = 32.0 + (i % 10), PowerWatts = 18.5 }
                 : BatteryTelemetry.NoBattery("TestPC", DateTimeOffset.UtcNow);
 
             vm.ApplyTelemetrySnapshot(snap);
         }
+
+        Assert.Equal(30, vm.WattageHistory.Count);
+        Assert.Equal(30, vm.TemperatureHistory.Count);
 
         vm.ApplyLimitPreset(60);
         Assert.Equal(60, vm.ChargeLimitPercent);
