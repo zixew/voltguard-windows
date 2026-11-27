@@ -36,6 +36,9 @@ public sealed record ChargePolicy(
 
     public GuardStatus EvaluateStatus(BatteryTelemetry telemetry, bool isSailingHolding, CalibrationStage calibrationStage)
     {
+        if (!telemetry.HasBattery)
+            return GuardStatus.Monitoring;
+
         if (calibrationStage is not CalibrationStage.Idle and not CalibrationStage.Completed)
             return GuardStatus.CalibrationActive;
 
@@ -64,6 +67,7 @@ public sealed record ChargePolicy(
     {
         var currentDay = nowLocal.DayOfWeek;
         var currentTime = TimeOnly.FromDateTime(nowLocal);
+        var fullDay = TimeSpan.FromHours(24);
 
         foreach (var rule in rules)
         {
@@ -71,6 +75,9 @@ public sealed record ChargePolicy(
             if (!rule.Days.Contains(currentDay)) continue;
 
             var delta = (currentTime.ToTimeSpan() - rule.TriggerTime.ToTimeSpan()).Duration();
+            if (delta > TimeSpan.FromHours(12))
+                delta = fullDay - delta;
+
             if (delta <= tolerance)
                 return rule;
         }

@@ -6,8 +6,8 @@ namespace VoltGuard.Domain;
 
 public static class VoltGuardReleaseInfo
 {
-    public const string CurrentVersion = "1.0.0";
-    public const string CurrentBuild = "1";
+    public const string CurrentVersion = "1.1.0";
+    public const string CurrentBuild = "2";
     public const string WebsiteUrl = "https://voltguard-mocha.vercel.app";
     public const string AppcastUrl = "https://voltguard-mocha.vercel.app/appcast-windows.json";
     public const string GitHubLatestReleaseApi = "https://api.github.com/repos/zixew/voltguard-windows/releases/latest";
@@ -62,8 +62,15 @@ public sealed record AppcastManifest(
 
     public static bool VerifySha256(byte[] fileBytes, string? expectedHex)
     {
-        if (string.IsNullOrWhiteSpace(expectedHex)) return true;
+        if (string.IsNullOrWhiteSpace(expectedHex)) return false;
         var actual = Convert.ToHexString(SHA256.HashData(fileBytes));
+        return string.Equals(actual, expectedHex.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool VerifySha256Stream(Stream stream, string? expectedHex)
+    {
+        if (string.IsNullOrWhiteSpace(expectedHex)) return false;
+        var actual = Convert.ToHexString(SHA256.HashData(stream));
         return string.Equals(actual, expectedHex.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 

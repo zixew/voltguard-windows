@@ -1,74 +1,135 @@
 using System.Management;
+using System.Security;
 using Microsoft.Win32;
 using VoltGuard.Domain;
 
 namespace VoltGuard.Infrastructure;
 
+public enum OemVendorFamily
+{
+    Generic,
+    Lenovo,
+    Asus,
+    Dell,
+    Hp,
+    Msi,
+    Acer,
+    MicrosoftSurface
+}
+
 public sealed class OemChargeLimitAdapter
 {
+    private string? _cachedManufacturer;
+
     public string DetectManufacturer()
     {
+        if (!string.IsNullOrWhiteSpace(_cachedManufacturer))
+            return _cachedManufacturer;
+
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT Manufacturer FROM Win32_ComputerSystem");
-            foreach (ManagementObject obj in searcher.Get())
+            using var results = searcher.Get();
+            foreach (ManagementObject obj in results)
             {
-                var raw = obj["Manufacturer"]?.ToString()?.Trim();
-                if (!string.IsNullOrWhiteSpace(raw)) return raw;
+                using (obj)
+                {
+                    var raw = obj["Manufacturer"]?.ToString()?.Trim();
+                    if (!string.IsNullOrWhiteSpace(raw))
+                    {
+                        _cachedManufacturer = raw;
+                        return raw;
+                    }
+                }
             }
         }
         catch { }
-        return "Generic Windows PC";
+
+        _cachedManufacturer = "Generic Windows PC";
+        return _cachedManufacturer;
+    }
+
+    public static OemVendorFamily ClassifyVendor(string? manufacturer)
+    {
+        if (string.IsNullOrWhiteSpace(manufacturer))
+            return OemVendorFamily.Generic;
+
+        if (manufacturer.Contains("LENOVO", StringComparison.OrdinalIgnoreCase))
+            return OemVendorFamily.Lenovo;
+        if (manufacturer.Contains("ASUS", StringComparison.OrdinalIgnoreCase))
+            return OemVendorFamily.Asus;
+        if (manufacturer.Contains("DELL", StringComparison.OrdinalIgnoreCase))
+            return OemVendorFamily.Dell;
+        if (manufacturer.Contains("HP", StringComparison.OrdinalIgnoreCase) ||
+            manufacturer.Contains("HEWLETT-PACKARD", StringComparison.OrdinalIgnoreCase))
+            return OemVendorFamily.Hp;
+        if (manufacturer.Contains("MSI", StringComparison.OrdinalIgnoreCase) ||
+            manufacturer.Contains("MICRO-STAR", StringComparison.OrdinalIgnoreCase))
+            return OemVendorFamily.Msi;
+        if (manufacturer.Contains("ACER", StringComparison.OrdinalIgnoreCase))
+            return OemVendorFamily.Acer;
+        if (manufacturer.Contains("MICROSOFT", StringComparison.OrdinalIgnoreCase))
+            return OemVendorFamily.MicrosoftSurface;
+
+        return OemVendorFamily.Generic;
     }
 
     public (ChargeControlMode Mode, bool Applied, string DiagnosticNote) TryApplyHardwareLimit(int limitPercent, bool enabled)
     {
         var vendor = DetectManufacturer();
+        var family = ClassifyVendor(vendor);
         var target = enabled ? Math.Clamp(limitPercent, 50, 100) : 100;
+        var accessDenied = false;
 
-        if (vendor.Contains("LENOVO", StringComparison.OrdinalIgnoreCase))
+        switch (family)
         {
-            if (TryApplyLenovoThreshold(target))
-                return (ChargeControlMode.OemHardwareLimit, true, $"Lenovo ACPI threshold set to {target}%");
+            case OemVendorFamily.Lenovo:
+                if (TrySetRegistryDword(@"SOFTWARE\Lenovo\PWRMGRV\Data", "ChargeStartControl", Math.Max(40, target - 5), out var lenovoDenied) &&
+                    TrySetRegistryDword(@"SOFTWARE\Lenovo\PWRMGRV\Data", "ChargeStopControl", target, out _))
+                {
+                    return (ChargeControlMode.OemHardwareLimit, true, $"Lenovo threshold set to {target}%");
+                }
+                accessDenied |= lenovoDenied;
+                break;
+
+            case OemVendorFamily.Asus:
+                if (TrySetRegistryDword(@"SOFTWARE\ASUS\ASUS System Control Interface\AsusBatteryHealthCharging", "ChargeLimit", target, out var asusDenied))
+                    return (ChargeControlMode.OemHardwareLimit, true, $"ASUS battery care limit set to {target}%");
+                accessDenied |= asusDenied;
+                break;
         }
-        else if (vendor.Contains("ASUS", StringComparison.OrdinalIgnoreCase))
+
+        if (accessDenied)
         {
-            if (TryApplyAsusLimit(target))
-                return (ChargeControlMode.OemHardwareLimit, true, $"ASUS battery care limit set to {target}%");
+            return (
+                ChargeControlMode.UniversalPowerGuard,
+                false,
+                $"Universal Power Guard active ({vendor}). Run as Administrator for OEM firmware threshold control."
+            );
         }
 
         return (
             ChargeControlMode.UniversalPowerGuard,
             false,
-            $"Universal Power Guard active ({vendor}). Alerts, thermal cutoff & power plan guard active."
+            $"Universal Power Guard active ({vendor}). Tray alerts, thermal cutoff & power plan guard active."
         );
     }
 
-    private static bool TryApplyLenovoThreshold(int targetPercent)
+    private static bool TrySetRegistryDword(string subKeyPath, string name, int value, out bool accessDenied)
     {
+        accessDenied = false;
         try
         {
-            // Standard Lenovo Vantage / PowerMgr registry preference used by Lenovo Battery Gauge
-            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Lenovo\PWRMGRV\Data", writable: true);
+            using var hklm64 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var key = hklm64.OpenSubKey(subKeyPath, writable: true);
             if (key is null) return false;
-            key.SetValue("ChargeStartControl", Math.Max(40, targetPercent - 5), RegistryValueKind.DWord);
-            key.SetValue("ChargeStopControl", targetPercent, RegistryValueKind.DWord);
+            key.SetValue(name, value, RegistryValueKind.DWord);
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is UnauthorizedAccessException or SecurityException)
         {
+            accessDenied = true;
             return false;
-        }
-    }
-
-    private static bool TryApplyAsusLimit(int targetPercent)
-    {
-        try
-        {
-            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\ASUS\ASUS System Control Interface\AsusBatteryHealthCharging", writable: true);
-            if (key is null) return false;
-            key.SetValue("ChargeLimit", targetPercent, RegistryValueKind.DWord);
-            return true;
         }
         catch
         {

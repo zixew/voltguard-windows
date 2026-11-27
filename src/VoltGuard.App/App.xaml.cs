@@ -11,17 +11,21 @@ namespace VoltGuard.App;
 public partial class App : Application
 {
     private Mutex? _singleInstanceMutex;
+    private bool _ownsMutex;
     private TrayIconController? _tray;
     private MainViewModel? _viewModel;
     private MainWindow? _mainWindow;
+    private bool _cleanedUp;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        _singleInstanceMutex = new Mutex(true, "VoltGuard_Windows_SingleInstance", out var createdNew);
-        if (!createdNew)
+        _singleInstanceMutex = new Mutex(true, "VoltGuard_Windows_SingleInstance", out _ownsMutex);
+        if (!_ownsMutex)
         {
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
             Shutdown();
             return;
         }
@@ -47,32 +51,50 @@ public partial class App : Application
 
         ApplyTheme(_viewModel.Settings.Theme);
         _viewModel.ThemeChanged += ApplyTheme;
+        _viewModel.TelemetryUpdated += OnTelemetryUpdated;
+        _viewModel.NotificationRequested += OnNotificationRequested;
+        _viewModel.UpdateInstallerLaunched += QuitGracefully;
 
         _tray = new TrayIconController();
         _tray.OpenDashboardRequested += ShowMainWindow;
-        _tray.ToggleLimitRequested += () => _viewModel.ToggleLimitCommand();
-        _tray.TopUpRequested += () => _viewModel.ToggleTopUpCommand();
-        _tray.CheckUpdatesRequested += () =>
-        {
-            ShowMainWindow();
-            _viewModel.SelectedTabIndex = 6;
-            _ = _viewModel.CheckForUpdatesAsync();
-        };
+        _tray.ToggleLimitRequested += OnTrayToggleLimit;
+        _tray.TopUpRequested += OnTrayTopUp;
+        _tray.CheckUpdatesRequested += OnTrayCheckUpdates;
         _tray.QuitRequested += QuitGracefully;
-
-        _viewModel.TelemetryUpdated += (telemetry, status) =>
-            _tray?.UpdateTelemetry(telemetry, status, _viewModel.Settings);
-
-        _viewModel.NotificationRequested += (title, body) =>
-        {
-            if (_viewModel.Settings.EnableTrayNotifications)
-                _tray?.ShowBalloon(title, body);
-        };
 
         _mainWindow = new MainWindow(_viewModel);
 
         if (!e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase))
             _mainWindow.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        CleanupResources();
+        base.OnExit(e);
+    }
+
+    private void OnTelemetryUpdated(BatteryTelemetry telemetry, GuardStatus status)
+    {
+        if (_viewModel is not null)
+            _tray?.UpdateTelemetry(telemetry, status, _viewModel.Settings);
+    }
+
+    private void OnNotificationRequested(string title, string body)
+    {
+        if (_viewModel?.Settings.EnableTrayNotifications == true)
+            _tray?.ShowBalloon(title, body);
+    }
+
+    private void OnTrayToggleLimit() => _viewModel?.ToggleLimitCommand();
+    private void OnTrayTopUp() => _viewModel?.ToggleTopUpCommand();
+
+    private void OnTrayCheckUpdates()
+    {
+        ShowMainWindow();
+        if (_viewModel is null) return;
+        _viewModel.SelectedTabIndex = 6;
+        _ = _viewModel.CheckForUpdatesAsync();
     }
 
     private void ShowMainWindow()
@@ -86,11 +108,44 @@ public partial class App : Application
 
     private void QuitGracefully()
     {
-        _viewModel?.CleanupOnQuit();
-        _tray?.Dispose();
-        _singleInstanceMutex?.ReleaseMutex();
-        _singleInstanceMutex?.Dispose();
+        CleanupResources();
         Shutdown();
+    }
+
+    private void CleanupResources()
+    {
+        if (_cleanedUp) return;
+        _cleanedUp = true;
+
+        if (_viewModel is not null)
+        {
+            _viewModel.ThemeChanged -= ApplyTheme;
+            _viewModel.TelemetryUpdated -= OnTelemetryUpdated;
+            _viewModel.NotificationRequested -= OnNotificationRequested;
+            _viewModel.UpdateInstallerLaunched -= QuitGracefully;
+            _viewModel.CleanupOnQuit();
+            _viewModel.Dispose();
+        }
+
+        if (_tray is not null)
+        {
+            _tray.OpenDashboardRequested -= ShowMainWindow;
+            _tray.ToggleLimitRequested -= OnTrayToggleLimit;
+            _tray.TopUpRequested -= OnTrayTopUp;
+            _tray.CheckUpdatesRequested -= OnTrayCheckUpdates;
+            _tray.QuitRequested -= QuitGracefully;
+            _tray.Dispose();
+        }
+
+        if (_singleInstanceMutex is not null)
+        {
+            if (_ownsMutex)
+            {
+                try { _singleInstanceMutex.ReleaseMutex(); } catch { }
+            }
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+        }
     }
 
     public static void ApplyTheme(AppThemeMode mode)
@@ -123,6 +178,8 @@ public partial class App : Application
     private static void SetColor(ResourceDictionary res, string key, string hex)
     {
         var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
-        res[key] = new SolidColorBrush(color);
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        res[key] = brush;
     }
 }

@@ -6,6 +6,17 @@ namespace VoltGuard.Domain.Tests;
 public class ChargePolicyTests
 {
     [Fact]
+    public void EvaluateStatus_ReturnsMonitoring_WhenNoBatteryPresent()
+    {
+        var policy = ChargePolicy.Default;
+        var telemetry = BatteryTelemetry.NoBattery("Desktop", DateTimeOffset.UtcNow);
+
+        var status = policy.EvaluateStatus(telemetry, isSailingHolding: false, CalibrationStage.Idle);
+
+        Assert.Equal(GuardStatus.Monitoring, status);
+    }
+
+    [Fact]
     public void EvaluateStatus_ReturnsThermalPaused_WhenTempExceedsMax()
     {
         var policy = ChargePolicy.Default;
@@ -39,7 +50,7 @@ public class ChargePolicyTests
     }
 
     [Fact]
-    public void FindDueRule_MatchesWithinTolerance()
+    public void FindDueRule_MatchesWithinToleranceAndMidnightWrap()
     {
         var rule = new ScheduleRule(
             Guid.NewGuid(),
@@ -48,11 +59,16 @@ public class ChargePolicyTests
             new TimeOnly(9, 0),
             80);
 
-        // 2026-11-30 is Monday
         var now = new DateTime(2026, 11, 30, 9, 0, 20);
-        var matched = ChargePolicy.FindDueRule([rule], now, TimeSpan.FromMinutes(1));
+        Assert.NotNull(ChargePolicy.FindDueRule([rule], now, TimeSpan.FromMinutes(1)));
 
-        Assert.NotNull(matched);
-        Assert.Equal("Desk", matched!.Name);
+        var midnightRule = new ScheduleRule(
+            Guid.NewGuid(),
+            "Midnight",
+            [DayOfWeek.Monday],
+            new TimeOnly(23, 59, 45),
+            80);
+        var wrappedNow = new DateTime(2026, 11, 30, 0, 0, 10);
+        Assert.NotNull(ChargePolicy.FindDueRule([midnightRule], wrappedNow, TimeSpan.FromMinutes(1)));
     }
 }

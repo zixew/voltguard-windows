@@ -1,4 +1,7 @@
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using VoltGuard.Domain;
 
@@ -6,11 +9,17 @@ namespace VoltGuard.App.Tray;
 
 public sealed class TrayIconController : IDisposable
 {
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
     private readonly NotifyIcon _notifyIcon;
+    private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _statusItem;
     private readonly ToolStripMenuItem _toggleLimitItem;
     private readonly ToolStripMenuItem _topUpItem;
     private Icon? _currentIcon;
+    private int _lastIconPercent = -1;
+    private GuardStatus _lastIconStatus = (GuardStatus)(-1);
 
     public event Action? OpenDashboardRequested;
     public event Action? ToggleLimitRequested;
@@ -20,7 +29,7 @@ public sealed class TrayIconController : IDisposable
 
     public TrayIconController()
     {
-        var menu = new ContextMenuStrip();
+        _menu = new ContextMenuStrip();
         _statusItem = new ToolStripMenuItem("VoltGuard: Monitoring") { Enabled = false };
         _toggleLimitItem = new ToolStripMenuItem("Pause Charge Guard", null, (_, _) => ToggleLimitRequested?.Invoke());
         _topUpItem = new ToolStripMenuItem("Top Up to 100%", null, (_, _) => TopUpRequested?.Invoke());
@@ -28,19 +37,19 @@ public sealed class TrayIconController : IDisposable
         var updateItem = new ToolStripMenuItem("Check for Updates", null, (_, _) => CheckUpdatesRequested?.Invoke());
         var quitItem = new ToolStripMenuItem("Quit VoltGuard", null, (_, _) => QuitRequested?.Invoke());
 
-        menu.Items.Add(_statusItem);
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(openItem);
-        menu.Items.Add(_toggleLimitItem);
-        menu.Items.Add(_topUpItem);
-        menu.Items.Add(updateItem);
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(quitItem);
+        _menu.Items.Add(_statusItem);
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(openItem);
+        _menu.Items.Add(_toggleLimitItem);
+        _menu.Items.Add(_topUpItem);
+        _menu.Items.Add(updateItem);
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(quitItem);
 
         _notifyIcon = new NotifyIcon
         {
             Text = "VoltGuard",
-            ContextMenuStrip = menu,
+            ContextMenuStrip = _menu,
             Visible = true,
             Icon = SystemIcons.Shield
         };
@@ -50,16 +59,36 @@ public sealed class TrayIconController : IDisposable
 
     public void UpdateTelemetry(BatteryTelemetry telemetry, GuardStatus status, AppSettings settings)
     {
-        _statusItem.Text = $"{telemetry.Percentage}% • {status} ({telemetry.TemperatureCelsius:F1} °C)";
-        _toggleLimitItem.Text = settings.IsLimitEnabled ? "Pause Charge Guard" : "Resume Charge Guard";
-        _notifyIcon.Text = $"VoltGuard {telemetry.Percentage}% ({settings.ChargeLimitPercent}% cap)";
+        if (!telemetry.HasBattery)
+        {
+            _statusItem.Text = $"Desktop / AC Power • {status}";
+            _notifyIcon.Text = "VoltGuard (No Battery)";
+        }
+        else
+        {
+            var tempLabel = telemetry.TemperatureCelsius > 0 ? $" ({telemetry.TemperatureCelsius:F1} °C)" : "";
+            _statusItem.Text = $"{telemetry.Percentage}% • {status}{tempLabel}";
+            _notifyIcon.Text = $"VoltGuard {telemetry.Percentage}% ({settings.ChargeLimitPercent}% cap)";
+        }
 
-        if (settings.ShowTrayPercentage)
+        _toggleLimitItem.Text = settings.IsLimitEnabled ? "Pause Charge Guard" : "Resume Charge Guard";
+
+        if (settings.ShowTrayPercentage && telemetry.HasBattery &&
+            (_lastIconPercent != telemetry.Percentage || _lastIconStatus != status))
         {
             var nextIcon = CreatePercentageIcon(telemetry.Percentage, status);
             _notifyIcon.Icon = nextIcon;
             _currentIcon?.Dispose();
             _currentIcon = nextIcon;
+            _lastIconPercent = telemetry.Percentage;
+            _lastIconStatus = status;
+        }
+        else if ((!settings.ShowTrayPercentage || !telemetry.HasBattery) && _currentIcon is not null)
+        {
+            _notifyIcon.Icon = SystemIcons.Shield;
+            _currentIcon.Dispose();
+            _currentIcon = null;
+            _lastIconPercent = -1;
         }
     }
 
@@ -68,10 +97,16 @@ public sealed class TrayIconController : IDisposable
         _notifyIcon.ShowBalloonTip(3500, title, body, icon);
     }
 
-    private static Icon CreatePercentageIcon(int percent, GuardStatus status)
+    public static Icon CreatePercentageIcon(int percent, GuardStatus status)
     {
-        using var bmp = new Bitmap(32, 32);
+        var size = SystemInformation.SmallIconSize;
+        var w = Math.Max(16, size.Width);
+        var h = Math.Max(16, size.Height);
+
+        using var bmp = new Bitmap(w, h);
         using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         g.Clear(Color.Transparent);
 
         var bgColor = status switch
@@ -82,22 +117,34 @@ public sealed class TrayIconController : IDisposable
         };
 
         using var bgBrush = new SolidBrush(bgColor);
-        g.FillEllipse(bgBrush, 1, 1, 30, 30);
+        g.FillEllipse(bgBrush, 1, 1, w - 2, h - 2);
 
-        using var font = new Font("Segoe UI", percent == 100 ? 10 : 12, FontStyle.Bold, GraphicsUnit.Pixel);
+        var fontSize = (percent == 100 ? 0.34f : 0.42f) * h;
+        using var font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
         using var textBrush = new SolidBrush(Color.White);
         var label = percent.ToString();
-        var size = g.MeasureString(label, font);
-        g.DrawString(label, font, textBrush, (32 - size.Width) / 2f, (32 - size.Height) / 2f);
+        var textSize = g.MeasureString(label, font);
+        g.DrawString(label, font, textBrush, (w - textSize.Width) / 2f, (h - textSize.Height) / 2f);
 
         var hIcon = bmp.GetHicon();
-        return Icon.FromHandle(hIcon);
+        try
+        {
+            // Clone so the managed Icon owns its own copy and native hIcon can be destroyed immediately
+            using var temp = Icon.FromHandle(hIcon);
+            return (Icon)temp.Clone();
+        }
+        finally
+        {
+            DestroyIcon(hIcon);
+        }
     }
 
     public void Dispose()
     {
         _notifyIcon.Visible = false;
+        _notifyIcon.Icon = null;
         _notifyIcon.Dispose();
+        _menu.Dispose();
         _currentIcon?.Dispose();
     }
 }

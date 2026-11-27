@@ -1,5 +1,6 @@
 #define MyAppName "VoltGuard"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
+#define MyAppBuild "2"
 #define MyAppPublisher "VoltGuard"
 #define MyAppURL "https://voltguard-mocha.vercel.app"
 #define MyAppExeName "VoltGuard.exe"
@@ -8,10 +9,12 @@
 AppId={{8F3B9D12-5C41-4A89-9E71-0A7E5B4C2026}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersion}.{#MyAppBuild}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
+AppMutex=VoltGuard_Windows_SingleInstance
 DefaultDirName={localappdata}\{#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -38,4 +41,4 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall

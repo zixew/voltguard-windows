@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace VoltGuard.Infrastructure;
 
@@ -8,17 +8,33 @@ public sealed class WindowsPowerPlanService
     public const string PowerSaverGuid = "a1841308-3541-4fab-bc81-f71556f20b4a";
     public const string HighPerformanceGuid = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
 
-    private string? _originalPlanGuid;
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerGetActiveScheme(IntPtr userRootPowerKey, out IntPtr activePolicyGuid);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerSetActiveScheme(IntPtr userRootPowerKey, ref Guid schemeGuid);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr hMem);
+
+    private Guid? _originalPlanGuid;
 
     public string? GetActivePlanGuid()
     {
         try
         {
-            var output = RunPowerCfg("/getactivescheme");
-            var idx = output.IndexOf("GUID:", StringComparison.OrdinalIgnoreCase);
-            if (idx < 0) return null;
-            var parts = output[(idx + 5)..].Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return parts.Length > 0 ? parts[0].Trim() : null;
+            if (PowerGetActiveScheme(IntPtr.Zero, out var ptr) != 0 || ptr == IntPtr.Zero)
+                return null;
+
+            try
+            {
+                var guid = Marshal.PtrToStructure<Guid>(ptr);
+                return guid.ToString("D");
+            }
+            finally
+            {
+                LocalFree(ptr);
+            }
         }
         catch
         {
@@ -28,37 +44,39 @@ public sealed class WindowsPowerPlanService
 
     public void CaptureInitialPlan()
     {
-        _originalPlanGuid ??= GetActivePlanGuid();
+        if (_originalPlanGuid.HasValue) return;
+        var current = GetActivePlanGuid();
+        if (Guid.TryParse(current, out var parsed))
+            _originalPlanGuid = parsed;
     }
 
-    public void SetPowerPlan(string planGuid)
+    public bool SetPowerPlan(string planGuid)
     {
+        if (!Guid.TryParse(planGuid, out var guid))
+            return false;
+
         try
         {
-            RunPowerCfg($"/setactive {planGuid}");
+            var result = PowerSetActiveScheme(IntPtr.Zero, ref guid);
+            if (result == 0) return true;
+
+            // Modern Standby (S0ix) laptops may omit PowerSaverGuid; fall back to Balanced
+            if (string.Equals(planGuid, PowerSaverGuid, StringComparison.OrdinalIgnoreCase) &&
+                Guid.TryParse(BalancedGuid, out var balanced))
+            {
+                return PowerSetActiveScheme(IntPtr.Zero, ref balanced) == 0;
+            }
+            return false;
         }
-        catch { }
+        catch
+        {
+            return false;
+        }
     }
 
     public void RestoreInitialPlan()
     {
-        if (!string.IsNullOrWhiteSpace(_originalPlanGuid))
-            SetPowerPlan(_originalPlanGuid);
-    }
-
-    private static string RunPowerCfg(string arguments)
-    {
-        using var proc = Process.Start(new ProcessStartInfo
-        {
-            FileName = "powercfg.exe",
-            Arguments = arguments,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            CreateNoWindow = true
-        });
-        if (proc is null) return string.Empty;
-        var text = proc.StandardOutput.ReadToEnd();
-        proc.WaitForExit(1500);
-        return text;
+        if (_originalPlanGuid.HasValue)
+            SetPowerPlan(_originalPlanGuid.Value.ToString("D"));
     }
 }

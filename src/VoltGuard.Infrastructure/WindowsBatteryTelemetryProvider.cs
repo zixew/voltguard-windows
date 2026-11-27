@@ -22,9 +22,12 @@ public sealed class WindowsBatteryTelemetryProvider
 
     public BatteryTelemetry ReadTelemetry(string oemVendor, ChargeControlMode mode, bool oemLimitApplied)
     {
-        GetSystemPowerStatus(out var status);
+        var ok = GetSystemPowerStatus(out var status);
+        var hasBattery = ok && (status.BatteryFlag & 128) == 0 && status.BatteryFlag != 255;
 
-        var percentage = status.BatteryLifePercent <= 100 ? (int)status.BatteryLifePercent : 100;
+        if (!hasBattery)
+            return BatteryTelemetry.NoBattery(oemVendor, DateTimeOffset.Now);
+
         var isAc = status.ACLineStatus == 1;
         var isCharging = (status.BatteryFlag & 8) != 0;
         var minutesRemaining = status.BatteryLifeTime > 0 ? status.BatteryLifeTime / 60 : 0;
@@ -35,8 +38,17 @@ public sealed class WindowsBatteryTelemetryProvider
         if (wmiCharging.HasValue)
             isCharging = wmiCharging.Value;
 
+        int percentage;
+        if (status.BatteryLifePercent <= 100)
+            percentage = status.BatteryLifePercent;
+        else if (fullCap > 0)
+            percentage = Math.Clamp((int)Math.Round((double)remainingCap / fullCap * 100.0), 0, 100);
+        else
+            percentage = 0;
+
         return new BatteryTelemetry(
             Percentage: percentage,
+            HasBattery: true,
             IsAcConnected: isAc,
             IsCharging: isCharging,
             PowerWatts: Math.Round(watts, 1),
@@ -60,57 +72,109 @@ public sealed class WindowsBatteryTelemetryProvider
         double volts = 0, watts = 0;
         bool? charging = null;
 
-        try
-        {
-            using var staticSearcher = new ManagementObjectSearcher(@"root\WMI", "SELECT DesignedCapacity FROM BatteryStaticData");
-            foreach (ManagementObject obj in staticSearcher.Get())
-            {
-                design = Convert.ToInt32(obj["DesignedCapacity"] ?? 0);
-                break;
-            }
-        }
-        catch { /* BatteryStaticData unavailable on desktop or restricted systems */ }
-
-        try
-        {
-            using var fullSearcher = new ManagementObjectSearcher(@"root\WMI", "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity");
-            foreach (ManagementObject obj in fullSearcher.Get())
-            {
-                full = Convert.ToInt32(obj["FullChargedCapacity"] ?? 0);
-                break;
-            }
-        }
-        catch { }
+        design = SumWmiUInt32(@"root\WMI", "SELECT DesignedCapacity FROM BatteryStaticData", "DesignedCapacity");
+        full = SumWmiUInt32(@"root\WMI", "SELECT FullChargedCapacity FROM BatteryFullChargedCapacity", "FullChargedCapacity");
+        cycles = SumWmiUInt32(@"root\WMI", "SELECT CycleCount FROM BatteryCycleCount", "CycleCount");
 
         try
         {
             using var statusSearcher = new ManagementObjectSearcher(@"root\WMI", "SELECT Voltage, ChargeRate, DischargeRate, RemainingCapacity, Charging FROM BatteryStatus");
-            foreach (ManagementObject obj in statusSearcher.Get())
-            {
-                var mv = Convert.ToInt32(obj["Voltage"] ?? 0);
-                volts = mv / 1000.0;
-                remaining = Convert.ToInt32(obj["RemainingCapacity"] ?? 0);
-                var chargeMw = Convert.ToInt32(obj["ChargeRate"] ?? 0);
-                var dischargeMw = Convert.ToInt32(obj["DischargeRate"] ?? 0);
-                charging = Convert.ToBoolean(obj["Charging"] ?? false);
-                watts = charging == true ? chargeMw / 1000.0 : -(dischargeMw / 1000.0);
-                break;
-            }
-        }
-        catch { }
+            using var results = statusSearcher.Get();
+            var voltSum = 0.0;
+            var voltCount = 0;
+            var netWatts = 0.0;
+            var anyCharging = false;
+            var sawCharging = false;
 
-        try
-        {
-            using var cycleSearcher = new ManagementObjectSearcher(@"root\WMI", "SELECT CycleCount FROM BatteryCycleCount");
-            foreach (ManagementObject obj in cycleSearcher.Get())
+            foreach (ManagementObject obj in results)
             {
-                cycles = Convert.ToInt32(obj["CycleCount"] ?? 0);
-                break;
+                using (obj)
+                {
+                    var mv = ReadUInt32Safe(obj, "Voltage");
+                    if (mv is > 0 and < uint.MaxValue)
+                    {
+                        voltSum += mv / 1000.0;
+                        voltCount++;
+                    }
+
+                    var rem = ReadUInt32Safe(obj, "RemainingCapacity");
+                    if (rem < uint.MaxValue)
+                        remaining += (int)Math.Min(rem, int.MaxValue);
+
+                    var isBatCharging = ReadBoolSafe(obj, "Charging");
+                    if (isBatCharging.HasValue)
+                    {
+                        sawCharging = true;
+                        anyCharging |= isBatCharging.Value;
+                    }
+
+                    var chargeMw = ReadUInt32Safe(obj, "ChargeRate");
+                    var dischargeMw = ReadUInt32Safe(obj, "DischargeRate");
+
+                    if (isBatCharging == true && chargeMw < uint.MaxValue)
+                        netWatts += chargeMw / 1000.0;
+                    else if (dischargeMw is > 0 and < uint.MaxValue)
+                        netWatts -= dischargeMw / 1000.0;
+                }
             }
+
+            if (voltCount > 0) volts = voltSum / voltCount;
+            watts = netWatts;
+            if (sawCharging) charging = anyCharging;
         }
         catch { }
 
         return (design, full, remaining, volts, watts, charging, cycles);
+    }
+
+    private static int SumWmiUInt32(string scope, string query, string property)
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(scope, query);
+            using var results = searcher.Get();
+            long total = 0;
+            foreach (ManagementObject obj in results)
+            {
+                using (obj)
+                {
+                    var val = ReadUInt32Safe(obj, property);
+                    if (val < uint.MaxValue)
+                        total += val;
+                }
+            }
+            return (int)Math.Min(total, int.MaxValue);
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private static uint ReadUInt32Safe(ManagementBaseObject obj, string prop)
+    {
+        try
+        {
+            var raw = obj[prop];
+            return raw is null ? uint.MaxValue : Convert.ToUInt32(raw);
+        }
+        catch
+        {
+            return uint.MaxValue;
+        }
+    }
+
+    private static bool? ReadBoolSafe(ManagementBaseObject obj, string prop)
+    {
+        try
+        {
+            var raw = obj[prop];
+            return raw is null ? null : Convert.ToBoolean(raw);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static double ReadThermalZoneCelsius()
@@ -118,13 +182,17 @@ public sealed class WindowsBatteryTelemetryProvider
         try
         {
             using var searcher = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+            using var results = searcher.Get();
             double maxC = 0;
-            foreach (ManagementObject obj in searcher.Get())
+            foreach (ManagementObject obj in results)
             {
-                var tenthsKelvin = Convert.ToDouble(obj["CurrentTemperature"] ?? 0);
-                var celsius = (tenthsKelvin / 10.0) - 273.15;
-                if (celsius is > 10 and < 115 && celsius > maxC)
-                    maxC = celsius;
+                using (obj)
+                {
+                    var tenthsKelvin = Convert.ToDouble(obj["CurrentTemperature"] ?? 0);
+                    var celsius = (tenthsKelvin / 10.0) - 273.15;
+                    if (celsius is > 10 and < 115 && celsius > maxC)
+                        maxC = celsius;
+                }
             }
             return maxC;
         }

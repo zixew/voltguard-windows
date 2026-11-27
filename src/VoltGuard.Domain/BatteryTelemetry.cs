@@ -19,6 +19,7 @@ public enum GuardStatus
 
 public sealed record BatteryTelemetry(
     int Percentage,
+    bool HasBattery,
     bool IsAcConnected,
     bool IsCharging,
     double PowerWatts,
@@ -43,6 +44,7 @@ public sealed record BatteryTelemetry(
 
     public static BatteryTelemetry Empty { get; } = new(
         Percentage: 0,
+        HasBattery: true,
         IsAcConnected: false,
         IsCharging: false,
         PowerWatts: 0,
@@ -57,5 +59,24 @@ public sealed record BatteryTelemetry(
         ControlMode: ChargeControlMode.UniversalPowerGuard,
         OemLimitApplied: false,
         SampledAt: DateTimeOffset.UtcNow
+    );
+
+    public static BatteryTelemetry NoBattery(string oemVendor, DateTimeOffset sampledAt) => new(
+        Percentage: 0,
+        HasBattery: false,
+        IsAcConnected: true,
+        IsCharging: false,
+        PowerWatts: 0,
+        VoltageVolts: 0,
+        TemperatureCelsius: 0,
+        DesignCapacityMwh: 0,
+        FullChargeCapacityMwh: 0,
+        RemainingCapacityMwh: 0,
+        CycleCount: 0,
+        EstimatedMinutesRemaining: 0,
+        OemVendor: oemVendor,
+        ControlMode: ChargeControlMode.UniversalPowerGuard,
+        OemLimitApplied: false,
+        SampledAt: sampledAt
     );
 }

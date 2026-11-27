@@ -5,7 +5,14 @@ namespace VoltGuard.Infrastructure;
 
 public sealed class ProcessEnergyMonitor
 {
-    private readonly Dictionary<int, (TimeSpan Cpu, DateTimeOffset Timestamp)> _previousSamples = new();
+    private static readonly HashSet<string> CriticalSystemProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "System", "Idle", "smss", "csrss", "wininit", "winlogon",
+        "services", "lsass", "svchost", "dwm", "fontdrvhost", "Memory Compression"
+    };
+
+    private readonly object _sampleLock = new();
+    private readonly Dictionary<int, (TimeSpan Cpu, DateTimeOffset Timestamp, DateTime StartTime)> _previousSamples = new();
 
     public IReadOnlyList<EnergyProcessEntry> SampleTopProcesses(int maxCount = 25)
     {
@@ -22,19 +29,24 @@ public sealed class ProcessEnergyMonitor
                 seenIds.Add(proc.Id);
 
                 var totalCpu = proc.TotalProcessorTime;
+                var startTime = proc.StartTime;
                 double cpuPct = 0;
 
-                if (_previousSamples.TryGetValue(proc.Id, out var prev))
+                lock (_sampleLock)
                 {
-                    var elapsedMs = (now - prev.Timestamp).TotalMilliseconds;
-                    if (elapsedMs > 100)
+                    if (_previousSamples.TryGetValue(proc.Id, out var prev) && prev.StartTime == startTime)
                     {
-                        var cpuDeltaMs = (totalCpu - prev.Cpu).TotalMilliseconds;
-                        cpuPct = Math.Clamp((cpuDeltaMs / (elapsedMs * cpuCores)) * 100.0, 0, 100);
+                        var elapsedMs = (now - prev.Timestamp).TotalMilliseconds;
+                        if (elapsedMs > 100)
+                        {
+                            var cpuDeltaMs = Math.Max(0, (totalCpu - prev.Cpu).TotalMilliseconds);
+                            cpuPct = Math.Clamp((cpuDeltaMs / (elapsedMs * cpuCores)) * 100.0, 0, 100);
+                        }
                     }
+
+                    _previousSamples[proc.Id] = (totalCpu, now, startTime);
                 }
 
-                _previousSamples[proc.Id] = (totalCpu, now);
                 var memMb = Math.Round(proc.WorkingSet64 / (1024.0 * 1024.0), 1);
 
                 results.Add(new EnergyProcessEntry(
@@ -45,15 +57,18 @@ public sealed class ProcessEnergyMonitor
                     Impact: EnergyProcessEntry.ClassifyCpu(cpuPct)
                 ));
             }
-            catch { /* Access denied or exited process */ }
+            catch { }
             finally
             {
                 proc.Dispose();
             }
         }
 
-        foreach (var staleId in _previousSamples.Keys.Where(id => !seenIds.Contains(id)).ToList())
-            _previousSamples.Remove(staleId);
+        lock (_sampleLock)
+        {
+            foreach (var staleId in _previousSamples.Keys.Where(id => !seenIds.Contains(id)).ToList())
+                _previousSamples.Remove(staleId);
+        }
 
         return results
             .OrderByDescending(p => p.CpuPercent)
@@ -62,12 +77,21 @@ public sealed class ProcessEnergyMonitor
             .ToList();
     }
 
+    public static bool IsProtectedProcess(int processId, string? processName) =>
+        processId <= 4 ||
+        processId == Environment.ProcessId ||
+        (!string.IsNullOrWhiteSpace(processName) && CriticalSystemProcesses.Contains(processName));
+
     public bool TryTerminateProcess(int processId)
     {
         try
         {
             using var proc = Process.GetProcessById(processId);
-            proc.Kill(entireProcessTree: true);
+            if (IsProtectedProcess(proc.Id, proc.ProcessName) || proc.HasExited)
+                return false;
+
+            proc.Kill();
+            proc.WaitForExit(1500);
             return true;
         }
         catch
