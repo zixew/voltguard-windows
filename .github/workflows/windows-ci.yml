@@ -66,7 +66,11 @@ jobs:
 
           $proc = Start-Process -FilePath "installer\Output\VoltGuard-Windows-Setup.exe" `
             -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$smokeDir`"" `
-            -Wait -PassThru
+            -PassThru
+          if (-not $proc.WaitForExit(60000)) {
+            $proc.Kill()
+            throw "Silent install timed out after 60s"
+          }
           if ($proc.ExitCode -ne 0) { throw "Silent install failed with exit code $($proc.ExitCode)" }
 
           $exePath = Join-Path $smokeDir "VoltGuard.exe"
@@ -75,11 +79,18 @@ jobs:
           Write-Host "Installed VoltGuard.exe FileVersion: $fileVer"
           if ($fileVer -ne "1.1.0.2") { throw "Unexpected FileVersion: $fileVer" }
 
-          Start-Sleep -Seconds 2
-          Get-Process -Name "VoltGuard" -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          $running = Get-Process -Name "VoltGuard" -ErrorAction SilentlyContinue
+          Write-Host "VoltGuard running processes after silent install: $($running.Count)"
+          $running | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
 
           $unins = Join-Path $smokeDir "unins000.exe"
-          $uproc = Start-Process -FilePath $unins -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+          $uproc = Start-Process -FilePath $unins -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -PassThru
+          if (-not $uproc.WaitForExit(60000)) {
+            $uproc.Kill()
+            throw "Silent uninstall timed out after 60s"
+          }
           if ($uproc.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($uproc.ExitCode)" }
           Write-Host "Silent install & uninstall smoke test passed."
 
