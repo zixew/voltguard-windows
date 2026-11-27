@@ -49,7 +49,9 @@ public partial class MainWindow : Window
     private void OnRestartAsAdminClick(object sender, RoutedEventArgs e) => _vm.RestartAsAdministrator();
     private void OnToggleGuardClick(object sender, RoutedEventArgs e) => _vm.ToggleLimitCommand();
     private void OnPreset60Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(60);
+    private void OnPreset70Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(70);
     private void OnPreset80Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(80);
+    private void OnPreset90Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(90);
     private void OnPreset100Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(100);
     private void OnPowerSaverClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanSaver();
     private void OnBalancedPlanClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanBalanced();
@@ -68,7 +70,7 @@ public partial class MainWindow : Window
     private void OnAccentRoseClick(object sender, RoutedEventArgs e) => _vm.AccentHex = "#EC4899";
 
     private void OnAddQuickScheduleClick(object sender, RoutedEventArgs e) =>
-        _vm.AddQuickSchedule("Weekday Desk", 8, 30, 80, false);
+        _vm.AddCustomScheduleCommand();
 
     private void OnRemoveScheduleClick(object sender, RoutedEventArgs e)
     {

@@ -70,20 +70,37 @@
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1.5" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter/>
+                                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border x:Name="ActiveBar" Grid.Column="0" Width="4" Height="16" CornerRadius="2"
+                                                        Background="{DynamicResource AccentBrush}" Margin="0,0,8,0" Visibility="Collapsed"/>
+                                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+                                            </Grid>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgCardAltBrush}"/>
                                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible"/>
                                             </Trigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
+                                            <MultiTrigger>
+                                                <MultiTrigger.Conditions>
+                                                    <Condition Property="IsMouseOver" Value="True"/>
+                                                    <Condition Property="IsSelected" Value="False"/>
+                                                </MultiTrigger.Conditions>
                                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgBaseBrush}"/>
-                                            </Trigger>
-                                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
-                                            </Trigger>
+                                            </MultiTrigger>
+                                            <MultiTrigger>
+                                                <MultiTrigger.Conditions>
+                                                    <Condition Property="IsKeyboardFocused" Value="True"/>
+                                                    <Condition Property="IsSelected" Value="False"/>
+                                                </MultiTrigger.Conditions>
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderHairBrush}"/>
+                                            </MultiTrigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Setter.Value>
@@ -173,7 +190,7 @@
                                                                 LimitChanged="OnBatteryCellLimitChanged"
                                                                 Margin="0,0,20,0"/>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding GuardStatus}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding GuardStatusTitle}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding LimitSummaryText}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,8" TextWrapping="Wrap"/>
                                         <WrapPanel>
                                             <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6">
@@ -259,19 +276,29 @@
                                     <TextBlock Text="{Binding ChargeLimitPercent, StringFormat={}{0}%}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
                                 </DockPanel>
                                 <Slider Minimum="50" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding ChargeLimitPercent, Mode=TwoWay}"/>
-                                <CheckBox Content="Enable Charge Limit Guard &amp; Unplug Alerts" IsChecked="{Binding IsLimitEnabled, Mode=TwoWay}" Margin="0,12,0,0"/>
+                                <WrapPanel Margin="0,10,0,4">
+                                    <Button Content="60% Storage" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnPreset60Click"/>
+                                    <Button Content="70% Cool Desk" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnPreset70Click"/>
+                                    <Button Content="80% Daily Cap" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnPreset80Click"/>
+                                    <Button Content="90% Extended" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnPreset90Click"/>
+                                    <Button Content="100% Full" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,0,6" Click="OnPreset100Click"/>
+                                </WrapPanel>
+                                <CheckBox Content="Enable Charge Limit Guard &amp; Unplug Alerts" IsChecked="{Binding IsLimitEnabled, Mode=TwoWay}" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14" IsEnabled="{Binding SupportsHardwareChargeLimit}">
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <CheckBox Content="Sailing Mode (requires writable OEM EC charge-cut support)" IsChecked="{Binding IsSailingEnabled, Mode=TwoWay}"/>
-                                <TextBlock Text="{Binding SailingCapabilityNote}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                                <DockPanel Margin="0,10,0,0">
+                                <CheckBox Content="Sailing Mode (requires writable OEM EC charge-cut support)"
+                                          IsChecked="{Binding EffectiveSailingChecked, Mode=TwoWay}"
+                                          IsEnabled="{Binding SupportsHardwareChargeLimit}"/>
+                                <TextBlock Text="{Binding SailingCapabilityNote}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,8"/>
+                                <Button Content="{Binding RecommendedOemAppLabel}" Style="{DynamicResource SecondaryButtonStyle}" HorizontalAlignment="Left" Padding="10,5" FontSize="11" Margin="0,0,0,10" Click="OnOpenOemAppClick"/>
+                                <DockPanel Margin="0,2,0,0">
                                     <TextBlock Text="Sailing Hysteresis Drop (%)" Foreground="{DynamicResource TextMutedBrush}"/>
                                     <TextBlock Text="{Binding SailingHysteresisPercent, StringFormat={}{0}%}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
                                 </DockPanel>
-                                <Slider Minimum="2" Maximum="15" Value="{Binding SailingHysteresisPercent, Mode=TwoWay}" Margin="0,6,0,0"/>
+                                <Slider Minimum="2" Maximum="15" Value="{Binding SailingHysteresisPercent, Mode=TwoWay}" IsEnabled="{Binding SupportsHardwareChargeLimit}" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
 
@@ -341,7 +368,7 @@
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,10">
                                     <TextBlock Text="Guided 5-Stage Calibration" FontSize="16" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding Calibration.Stage}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding CalibrationStageTitle}" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
                                 </DockPanel>
                                 <controls:CalibrationProgressView Stage="{Binding Calibration.Stage}" Margin="0,0,0,10"/>
                                 <TextBlock Text="{Binding Calibration.StatusMessage}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
@@ -370,7 +397,24 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Button Content="+ Add 08:30 Weekday 80% Rule" Style="{DynamicResource SecondaryButtonStyle}" Click="OnAddQuickScheduleClick" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <TextBox Text="{Binding NewScheduleName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="180" Margin="0,0,8,6"/>
+                                    <ComboBox SelectedValue="{Binding NewScheduleTime, Mode=TwoWay}" SelectedValuePath="Content" Width="100" Margin="0,0,8,6">
+                                        <ComboBoxItem Content="08:30"/>
+                                        <ComboBoxItem Content="12:00"/>
+                                        <ComboBoxItem Content="16:00"/>
+                                        <ComboBoxItem Content="18:30"/>
+                                        <ComboBoxItem Content="22:00"/>
+                                    </ComboBox>
+                                    <ComboBox SelectedValue="{Binding NewScheduleLimit, Mode=TwoWay}" SelectedValuePath="Content" Width="95" Margin="0,0,8,6">
+                                        <ComboBoxItem Content="60%"/>
+                                        <ComboBoxItem Content="70%"/>
+                                        <ComboBoxItem Content="80%"/>
+                                        <ComboBoxItem Content="90%"/>
+                                        <ComboBoxItem Content="100%"/>
+                                    </ComboBox>
+                                    <Button Content="+ Add Schedule Rule" Style="{DynamicResource PrimaryButtonStyle}" Click="OnAddQuickScheduleClick" Margin="0,0,0,6"/>
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>

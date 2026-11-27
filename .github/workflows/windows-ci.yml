@@ -77,7 +77,7 @@ jobs:
           if (-not (Test-Path $exePath)) { throw "Installed VoltGuard.exe missing at $exePath" }
           $fileVer = (Get-Item $exePath).VersionInfo.FileVersion
           Write-Host "Installed VoltGuard.exe FileVersion: $fileVer"
-          if ($fileVer -ne "1.6.0.7") { throw "Unexpected FileVersion: $fileVer" }
+          if ($fileVer -ne "1.7.0.8") { throw "Unexpected FileVersion: $fileVer" }
 
           Start-Sleep -Seconds 3
           $running = Get-Process -Name "VoltGuard" -ErrorAction SilentlyContinue
@@ -125,14 +125,14 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6.0
-          name: VoltGuard for Windows v1.6.0
+          tag_name: v1.7.0
+          name: VoltGuard for Windows v1.7.0
           body: |
-            VoltGuard for Windows v1.6.0 (Build 7).
-            - Sleep Control via SetThreadExecutionState during Calibration & Top-Up
-            - Customizable System Tray Icons (Percentage / Wattage / Temperature / Shield) & Popover quick-limits toggle
-            - CLI Automation (--limit, --topup, --power-saver, --balanced) + 1-click Open OEM Power App launcher (Acer Care Center/Sense, Vantage, MyASUS)
-            - 16-Feature Windows 10/11 Compatibility Matrix & interactive card hover transitions
+            VoltGuard for Windows v1.7.0 (Build 8).
+            - Fixed Dark Mode black headings/labels caused by WPF TabControl foreground override
+            - Added non-admin thermal zone temperature reading via Win32_PerfFormattedData_Counters_ThermalZoneInformation
+            - Fixed 0px CornerRadius legacy settings migration, sidebar double focus border, and 0.0 W sparkline gridlines
+            - Added interactive Schedule Rule Builder, quick limit presets, and human-readable status titles
           files: |
             installer/Output/VoltGuard-Windows-Setup.exe
             installer/Output/VoltGuard-Windows-Setup.exe.sha256

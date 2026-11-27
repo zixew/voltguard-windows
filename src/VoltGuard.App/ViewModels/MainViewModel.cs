@@ -35,6 +35,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private GuardStatus _lastNotifiedStatus = GuardStatus.Monitoring;
     private int _selectedTabIndex;
     private string _energyFilter = "All";
+    private string _newScheduleName = "Workday Desk";
+    private string _newScheduleTime = "08:30";
+    private string _newScheduleLimit = "80%";
     private string _updateStatusText = "Ready to check for updates.";
     private double _updateProgress;
     private bool _isCheckingUpdates;
@@ -154,7 +157,42 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _settings = _settings with { IsSailingEnabled = value };
             SaveAndApplyPolicy();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(EffectiveSailingChecked));
         }
+    }
+
+    public bool EffectiveSailingChecked
+    {
+        get => SupportsHardwareChargeLimit && _settings.IsSailingEnabled;
+        set => IsSailingEnabled = value;
+    }
+
+    public string NewScheduleName
+    {
+        get => _newScheduleName;
+        set { _newScheduleName = value; OnPropertyChanged(); }
+    }
+
+    public string NewScheduleTime
+    {
+        get => _newScheduleTime;
+        set { _newScheduleTime = value; OnPropertyChanged(); }
+    }
+
+    public string NewScheduleLimit
+    {
+        get => _newScheduleLimit;
+        set { _newScheduleLimit = value; OnPropertyChanged(); }
+    }
+
+    public void AddCustomScheduleCommand()
+    {
+        var parts = (_newScheduleTime ?? "08:30").Split(':');
+        var hour = parts.Length > 0 && int.TryParse(parts[0], out var h) ? Math.Clamp(h, 0, 23) : 8;
+        var min = parts.Length > 1 && int.TryParse(parts[1], out var m) ? Math.Clamp(m, 0, 59) : 30;
+        var limitClean = (_newScheduleLimit ?? "80").TrimEnd('%').Trim();
+        var limit = int.TryParse(limitClean, out var l) ? Math.Clamp(l, 50, 100) : 80;
+        AddQuickSchedule(_newScheduleName, hour, min, limit, false);
     }
 
     public int SailingHysteresisPercent
@@ -458,8 +496,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         : "AC";
 
     public string SidebarStatusText => _telemetry.HasBattery
-        ? $"{_telemetry.Percentage}% • {_guardStatus}"
-        : $"No Battery • {_guardStatus}";
+        ? $"{_telemetry.Percentage}% • {GuardStatusTitle}"
+        : $"No Battery • {GuardStatusTitle}";
+
+    public string GuardStatusTitle => _guardStatus switch
+    {
+        GuardStatus.ChargingAllowed => "Charging Active",
+        GuardStatus.LimitReachedPaused => "Charge Limit Reached • Holding",
+        GuardStatus.SailingHold => "Sailing Hold Active",
+        GuardStatus.ThermalPaused => "Thermal Protection Active",
+        GuardStatus.TopUpOverride => "Top-Up to 100% Active",
+        GuardStatus.CalibrationActive => "Calibration in Progress",
+        _ => "Power Guard Monitoring"
+    };
+
+    public string CalibrationStageTitle => _calibration.Stage switch
+    {
+        CalibrationStage.ChargingTo100 => "Stage 1 of 5 • Charging to 100%",
+        CalibrationStage.HoldingAt100 => "Stage 2 of 5 • Holding at 100%",
+        CalibrationStage.DischargingTo15 => "Stage 3 of 5 • Discharging to 15%",
+        CalibrationStage.HoldingAt15 => "Stage 4 of 5 • Holding at 15%",
+        CalibrationStage.RestoringLimit => "Stage 5 of 5 • Restoring Daily Limit",
+        CalibrationStage.Completed => "Calibration Complete",
+        _ => "Ready to Calibrate"
+    };
 
     public string LimitSummaryText => !_telemetry.HasBattery
         ? "Desktop / AC Power"
@@ -528,6 +588,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _calibration = _calibration.Start(_settings.ChargeLimitPercent, DateTimeOffset.Now);
         TopUpActive = true;
         OnPropertyChanged(nameof(Calibration));
+        OnPropertyChanged(nameof(CalibrationStageTitle));
     }
 
     public void CancelCalibrationCommand()
@@ -535,6 +596,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _calibration = CalibrationState.Idle(_settings.ChargeLimitPercent);
         TopUpActive = false;
         OnPropertyChanged(nameof(Calibration));
+        OnPropertyChanged(nameof(CalibrationStageTitle));
     }
 
     public void SetPowerPlanBalanced() => _powerPlanService.SetPowerPlan(WindowsPowerPlanService.BalancedGuid);
@@ -771,6 +833,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(Telemetry));
         OnPropertyChanged(nameof(IsPowerFlowActive));
         OnPropertyChanged(nameof(GuardStatus));
+        OnPropertyChanged(nameof(GuardStatusTitle));
+        OnPropertyChanged(nameof(CalibrationStageTitle));
         OnPropertyChanged(nameof(BatteryLevelHeadline));
         OnPropertyChanged(nameof(PowerShortLabel));
         OnPropertyChanged(nameof(SidebarWattageLabel));
@@ -821,6 +885,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _oemNote = caps.GuidanceMessage;
         OnPropertyChanged(nameof(OemNote));
         OnPropertyChanged(nameof(SupportsHardwareChargeLimit));
+        OnPropertyChanged(nameof(EffectiveSailingChecked));
         OnPropertyChanged(nameof(SailingCapabilityNote));
     }
 

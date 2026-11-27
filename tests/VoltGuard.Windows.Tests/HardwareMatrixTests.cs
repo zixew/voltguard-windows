@@ -44,6 +44,11 @@ public class HardwareMatrixTests
         Assert.Equal("82", VoltGuard.App.Tray.TrayIconController.FormatTrayLabel(t, TrayIconStyle.Percentage));
         Assert.Equal("19W", VoltGuard.App.Tray.TrayIconController.FormatTrayLabel(t, TrayIconStyle.Wattage));
         Assert.Equal("35°", VoltGuard.App.Tray.TrayIconController.FormatTrayLabel(t, TrayIconStyle.Temperature));
+
+        var legacy = AppSettings.Default with { CornerRadius = 0, AccentHex = "" };
+        var sanitized = JsonSettingsStore.Sanitize(legacy);
+        Assert.Equal(12.0, sanitized.CornerRadius);
+        Assert.Equal("#10B981", sanitized.AccentHex);
     }
 
     [Fact]

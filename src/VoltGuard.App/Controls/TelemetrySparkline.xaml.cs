@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using Point = System.Windows.Point;
 
@@ -62,30 +63,48 @@ public partial class TelemetrySparkline : System.Windows.Controls.UserControl
         var w = ChartCanvas.ActualWidth;
         var h = ChartCanvas.ActualHeight;
 
+        if (w > 4 && h > 4)
+        {
+            GridLineTop.X1 = 0; GridLineTop.X2 = w; GridLineTop.Y1 = h * 0.25; GridLineTop.Y2 = h * 0.25;
+            GridLineMid.X1 = 0; GridLineMid.X2 = w; GridLineMid.Y1 = h * 0.55; GridLineMid.Y2 = h * 0.55;
+        }
+
         if (pts.Count == 0)
         {
             CurrentLabel.Text = $"-- {UnitSuffix}";
+            StatsLabel.Text = "";
             LinePath.Data = Geometry.Empty;
             AreaPath.Data = Geometry.Empty;
+            EndpointDot.Visibility = Visibility.Collapsed;
             return;
         }
 
         CurrentLabel.Text = $"{pts[^1]:F1} {UnitSuffix}";
-        if (w <= 4 || h <= 4 || pts.Count < 2) return;
-
         var min = pts.Min();
         var max = pts.Max();
-        var span = Math.Max(1.0, max - min);
+        var avg = pts.Average();
+        StatsLabel.Text = $"Min {min:F1} • Avg {avg:F1} • Peak {max:F1}";
+
+        if (w <= 4 || h <= 4) return;
+        if (pts.Count == 1)
+            pts = [pts[0], pts[0]];
+
+        var rawSpan = max - min;
+        var isFlat = rawSpan < 0.25;
+        var span = Math.Max(1.0, rawSpan);
 
         var lineFig = new PathFigure { IsClosed = false };
         var areaFig = new PathFigure { StartPoint = new Point(0, h), IsClosed = true };
+        var lastPoint = new Point(w, h * 0.5);
 
         for (var i = 0; i < pts.Count; i++)
         {
-            var x = w * i / (pts.Count - 1);
-            var norm = (pts[i] - min) / span;
-            var y = h - 4 - norm * (h - 8);
+            var x = (w - 6) * i / (pts.Count - 1);
+            var y = isFlat
+                ? h * 0.52
+                : h - 7 - ((pts[i] - min) / span) * (h - 14);
             var p = new Point(x, y);
+            lastPoint = p;
 
             if (i == 0)
             {
@@ -99,7 +118,7 @@ public partial class TelemetrySparkline : System.Windows.Controls.UserControl
             }
         }
 
-        areaFig.Segments.Add(new LineSegment(new Point(w, h), false));
+        areaFig.Segments.Add(new LineSegment(new Point(lastPoint.X, h), false));
 
         var lineGeo = new PathGeometry();
         lineGeo.Figures.Add(lineFig);
@@ -110,5 +129,9 @@ public partial class TelemetrySparkline : System.Windows.Controls.UserControl
         areaGeo.Figures.Add(areaFig);
         areaGeo.Freeze();
         AreaPath.Data = areaGeo;
+
+        EndpointDot.Visibility = Visibility.Visible;
+        Canvas.SetLeft(EndpointDot, Math.Max(0, lastPoint.X - 4));
+        Canvas.SetTop(EndpointDot, Math.Max(0, lastPoint.Y - 4));
     }
 }

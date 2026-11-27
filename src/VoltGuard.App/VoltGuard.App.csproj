@@ -10,9 +10,9 @@
     <LangVersion>12</LangVersion>
     <AssemblyName>VoltGuard</AssemblyName>
     <RootNamespace>VoltGuard.App</RootNamespace>
-    <Version>1.6.0</Version>
-    <AssemblyVersion>1.6.0.7</AssemblyVersion>
-    <FileVersion>1.6.0.7</FileVersion>
+    <Version>1.7.0</Version>
+    <AssemblyVersion>1.7.0.8</AssemblyVersion>
+    <FileVersion>1.7.0.8</FileVersion>
     <Product>VoltGuard for Windows</Product>
     <Company>VoltGuard</Company>
     <Description>Battery protection, thermal guard, guided calibration, and schedule manager for Windows laptops.</Description>

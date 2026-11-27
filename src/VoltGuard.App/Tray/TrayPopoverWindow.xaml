@@ -43,7 +43,7 @@
                                                 StatusText="{Binding PowerShortLabel}"
                                                 Margin="0,0,14,0"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding GuardStatus}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,4"/>
+                        <TextBlock Text="{Binding GuardStatusTitle}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                         <TextBlock Text="{Binding LimitSummaryText}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6"/>
                         <TextBlock Text="{Binding PowerFlowText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,2"/>
                         <TextBlock Text="{Binding TemperatureText, StringFormat=Temp: {0}}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,2"/>

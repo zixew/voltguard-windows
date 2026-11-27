@@ -22,12 +22,34 @@ public sealed class JsonSettingsStore
         {
             if (!File.Exists(SettingsPath)) return AppSettings.Default;
             var json = File.ReadAllText(SettingsPath);
-            return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? AppSettings.Default;
+            var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+            return loaded is null ? AppSettings.Default : Sanitize(loaded);
         }
         catch
         {
             return AppSettings.Default;
         }
+    }
+
+    public static AppSettings Sanitize(AppSettings s)
+    {
+        var radius = s.CornerRadius is >= 6.0 and <= 20.0 ? s.CornerRadius : 12.0;
+        var accent = !string.IsNullOrWhiteSpace(s.AccentHex) && s.AccentHex.Trim().TrimStart('#').Length == 6
+            ? s.AccentHex
+            : "#10B981";
+        var limit = Math.Clamp(s.ChargeLimitPercent == 0 ? 80 : s.ChargeLimitPercent, 50, 100);
+        var hyst = Math.Clamp(s.SailingHysteresisPercent == 0 ? 5 : s.SailingHysteresisPercent, 2, 15);
+        var maxTemp = s.MaxTemperatureCelsius is >= 30.0 and <= 50.0 ? s.MaxTemperatureCelsius : 38.0;
+
+        return s with
+        {
+            CornerRadius = radius,
+            AccentHex = accent,
+            ChargeLimitPercent = limit,
+            SailingHysteresisPercent = hyst,
+            MaxTemperatureCelsius = maxTemp,
+            Schedules = s.Schedules ?? AppSettings.Default.Schedules
+        };
     }
 
     public void Save(AppSettings settings)
@@ -37,7 +59,7 @@ public sealed class JsonSettingsStore
             var dir = Path.GetDirectoryName(SettingsPath)!;
             Directory.CreateDirectory(dir);
             var tempPath = SettingsPath + ".tmp";
-            var json = JsonSerializer.Serialize(settings, JsonOptions);
+            var json = JsonSerializer.Serialize(Sanitize(settings), JsonOptions);
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, SettingsPath, overwrite: true);
         }
