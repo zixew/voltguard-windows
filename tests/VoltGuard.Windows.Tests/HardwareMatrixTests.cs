@@ -90,4 +90,65 @@ public class HardwareMatrixTests
         ms.Position = 0;
         Assert.False(AppcastManifest.VerifySha256Stream(ms, "deadbeef"));
     }
+
+    [Fact]
+    public void TelemetryHistoryStore_PersistsAndExportsCsv()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"vg-hist-{Guid.NewGuid():N}");
+        var histPath = Path.Combine(tempDir, "history.json");
+        var csvPath = Path.Combine(tempDir, "export.csv");
+        try
+        {
+            var store = new TelemetryHistoryStore(histPath);
+            var sample = new BatteryTelemetry(80, 15.2, 34.5, 46349, 53049, 222, 13.0, true, false, "Acer", ChargeControlMode.UniversalPowerGuard, false, true);
+            store.Record(sample, forceSave: true);
+
+            var reloaded = new TelemetryHistoryStore(histPath);
+            Assert.Single(reloaded.Samples);
+            Assert.Equal(80, reloaded.Samples[0].Percentage);
+
+            reloaded.ExportCsv(csvPath);
+            var csv = File.ReadAllText(csvPath);
+            Assert.Contains("TimestampUtc,Percentage,PowerWatts", csv);
+            Assert.Contains("15.20", csv);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void BatteryReportService_ParsesPowercfgXmlCorrectly()
+    {
+        const string xml = """
+        <BatteryReport xmlns="http://schemas.microsoft.com/battery/2012">
+          <SystemInformation>
+            <SystemManufacturer>Acer</SystemManufacturer>
+            <SystemProductName>Aspire A14-51M</SystemProductName>
+            <BIOSVersion>V1.14</BIOSVersion>
+            <OSBuild>22631</OSBuild>
+            <ConnectedStandby>Supported</ConnectedStandby>
+          </SystemInformation>
+          <Batteries>
+            <Battery>
+              <DesignCapacity>53049</DesignCapacity>
+              <FullChargeCapacity>46349</FullChargeCapacity>
+              <CycleCount>222</CycleCount>
+            </Battery>
+          </Batteries>
+          <RecentUsage>
+            <UsageEntry Timestamp="2026-11-28T04:00:00Z" EntryType="Active" AC="1" ChargeCapacity="46349" />
+          </RecentUsage>
+        </BatteryReport>
+        """;
+
+        var summary = BatteryReportService.ParseXml(xml);
+        Assert.True(summary.Success);
+        Assert.Equal("Acer Aspire A14-51M", summary.SystemModel);
+        Assert.Equal("V1.14", summary.BiosVersion);
+        Assert.Equal(222, summary.CycleCount);
+        Assert.Single(summary.RecentSessions);
+        Assert.Equal("AC", summary.RecentSessions[0].Source);
+    }
 }

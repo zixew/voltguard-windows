@@ -41,6 +41,8 @@ public sealed class JsonSettingsStore
         var hyst = Math.Clamp(s.SailingHysteresisPercent == 0 ? 5 : s.SailingHysteresisPercent, 2, 15);
         var maxTemp = s.MaxTemperatureCelsius is >= 30.0 and <= 50.0 ? s.MaxTemperatureCelsius : 38.0;
 
+        var cleanWebhook = string.IsNullOrWhiteSpace(s.WebhookUrl) ? null : s.WebhookUrl.Trim();
+
         return s with
         {
             CornerRadius = radius,
@@ -48,7 +50,8 @@ public sealed class JsonSettingsStore
             ChargeLimitPercent = limit,
             SailingHysteresisPercent = hyst,
             MaxTemperatureCelsius = maxTemp,
-            Schedules = s.Schedules ?? AppSettings.Default.Schedules
+            Schedules = s.Schedules ?? AppSettings.Default.Schedules,
+            WebhookUrl = cleanWebhook
         };
     }
 

@@ -89,4 +89,27 @@ public partial class MainWindow : Window
 
     private async void OnInstallUpdateClick(object sender, RoutedEventArgs e) =>
         await _vm.InstallUpdateAsync();
+
+    private async void OnTestWebhookClick(object sender, RoutedEventArgs e) =>
+        await _vm.TestWebhookAsync();
+
+    private async void OnScanBatteryReportClick(object sender, RoutedEventArgs e) =>
+        await _vm.ScanBatteryReportAsync();
+
+    private void OnHistoryLiveClick(object sender, RoutedEventArgs e) => _vm.HistoryWindowMode = "Live";
+    private void OnHistory24hClick(object sender, RoutedEventArgs e) => _vm.HistoryWindowMode = "24h";
+    private void OnHistory7dClick(object sender, RoutedEventArgs e) => _vm.HistoryWindowMode = "7d";
+    private void OnJumpToUpdatesClick(object sender, RoutedEventArgs e) => _vm.SelectedTabIndex = 6;
+
+    private void OnExportCsvClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "CSV Files (*.csv)|*.csv",
+            FileName = $"voltguard-telemetry-{DateTime.Now:yyyyMMdd-HHmm}.csv",
+            DefaultExt = ".csv"
+        };
+        if (dialog.ShowDialog() == true)
+            _vm.ExportTelemetryCsv(dialog.FileName);
+    }
 }

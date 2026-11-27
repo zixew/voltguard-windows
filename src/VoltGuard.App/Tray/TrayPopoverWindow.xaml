@@ -24,7 +24,7 @@
                         <TextBlock Text="{Binding SidebarStatusText}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
                     </StackPanel>
                 </StackPanel>
-                <Button Content="Dashboard" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}"
+                <Button Content="{Binding Loc[PopoverDashboard]}" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}"
                         Padding="10,5" FontSize="11" Click="OnOpenDashboardClick"/>
             </DockPanel>
 
@@ -56,7 +56,7 @@
             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10" Padding="10"
                     Visibility="{Binding PopoverShowQuickLimits, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
-                    <TextBlock Text="Quick Charge Limit" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding Loc[PopoverQuickLimit]}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
                     <UniformGrid Columns="4">
                         <Button Content="60%" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,6" Margin="0,0,4,0" Click="OnPreset60Click"/>
                         <Button Content="80%" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,6" Margin="2,0" Click="OnPreset80Click"/>
@@ -66,10 +66,23 @@
                 </StackPanel>
             </Border>
 
+            <!-- Power Plan & Thermal Guard Quick Switcher -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10" Padding="10">
+                <StackPanel>
+                    <TextBlock Text="{Binding Loc[PopoverPowerPlan]}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                    <UniformGrid Columns="3" Margin="0,0,0,8">
+                        <Button Content="{Binding Loc[PlanSaver]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,5" FontSize="11" Margin="0,0,4,0" Click="OnPowerSaverClick"/>
+                        <Button Content="{Binding Loc[PlanBalanced]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,5" FontSize="11" Margin="2,0" Click="OnBalancedPlanClick"/>
+                        <Button Content="{Binding Loc[PlanHighPerf]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,5" FontSize="11" Margin="4,0,0,0" Click="OnHighPerfPlanClick"/>
+                    </UniformGrid>
+                    <CheckBox Content="{Binding Loc[PopoverThermalGuard]}" IsChecked="{Binding IsThermalGuardEnabled, Mode=TwoWay}" FontSize="11"/>
+                </StackPanel>
+            </Border>
+
             <!-- Footer -->
             <DockPanel>
-                <Button Content="Toggle Guard" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Click="OnToggleGuardClick"/>
-                <Button Content="Quit" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" HorizontalAlignment="Right" Click="OnQuitClick"/>
+                <Button Content="{Binding Loc[PopoverToggleGuard]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Click="OnToggleGuardClick"/>
+                <Button Content="{Binding Loc[PopoverQuit]}" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" HorizontalAlignment="Right" Click="OnQuitClick"/>
             </DockPanel>
         </StackPanel>
     </Border>

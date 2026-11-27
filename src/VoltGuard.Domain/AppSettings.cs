@@ -43,7 +43,11 @@ public sealed record AppSettings(
     string AccentHex,
     double CornerRadius,
     AppLanguage Language,
-    List<ScheduleRule> Schedules
+    List<ScheduleRule> Schedules,
+    bool EnableSoundAlerts = true,
+    string? WebhookUrl = null,
+    bool TriggerWebhookOnLimit = false,
+    bool TriggerWebhookOnThermal = false
 )
 {
     public static AppSettings Default { get; } = new(
@@ -87,7 +91,11 @@ public sealed record AppSettings(
                 StartCalibration: false,
                 IsEnabled: false
             )
-        ]
+        ],
+        EnableSoundAlerts: true,
+        WebhookUrl: null,
+        TriggerWebhookOnLimit: false,
+        TriggerWebhookOnThermal: false
     );
 
     public ChargePolicy ToPolicy(bool topUpTo100Active) => new(

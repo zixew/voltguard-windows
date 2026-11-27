@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Media;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
+using VoltGuard.App.Localization;
 using VoltGuard.Domain;
 using VoltGuard.Infrastructure;
 
@@ -17,6 +19,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly WindowsUpdateService _updateService;
     private readonly StartupRegistryService _startupService;
     private readonly SleepControlService _sleepControl;
+    private readonly TelemetryHistoryStore _historyStore;
+    private readonly BatteryReportService _reportService;
+    private readonly WebhookAlertService _webhookService;
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _saveDebounceTimer;
     private readonly DispatcherTimer _autoUpdateTimer;
@@ -44,6 +49,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _isInstallingUpdate;
     private int _pollInFlight;
     private bool _disposed;
+    private string _historyWindowMode = "Live";
+    private string _webhookStatusText = "Not tested yet.";
+    private BatteryReportSummary? _batteryReport;
+    private string _batteryReportStatusText = "Click Scan Battery Report to inspect Windows powercfg data.";
+    private bool _isScanningReport;
+
+    public LocalizationService Loc { get; } = new();
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<AppSettings>? ThemeSettingsChanged;
@@ -78,8 +90,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _updateService = updateService;
         _startupService = startupService;
         _sleepControl = sleepControl ?? new SleepControlService();
+        _historyStore = new TelemetryHistoryStore();
+        _reportService = new BatteryReportService();
+        _webhookService = new WebhookAlertService();
 
         _settings = _settingsStore.Load();
+        Loc.SetLanguage(_settings.Language);
         if (_startupService.IsEnabled() != _settings.LaunchAtStartup)
             _settings = _settings with { LaunchAtStartup = _startupService.IsEnabled() };
 
@@ -440,9 +456,91 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (_settings.Language == lang) return;
             _settings = _settings with { Language = lang };
             _settingsStore.Save(_settings);
+            Loc.SetLanguage(lang);
             RefreshChangelogList();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(GuardStatusTitle));
+            OnPropertyChanged(nameof(CalibrationStageTitle));
         }
+    }
+
+    public bool EnableSoundAlerts
+    {
+        get => _settings.EnableSoundAlerts;
+        set
+        {
+            if (_settings.EnableSoundAlerts == value) return;
+            _settings = _settings with { EnableSoundAlerts = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public string WebhookUrl
+    {
+        get => _settings.WebhookUrl ?? string.Empty;
+        set
+        {
+            var clean = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (_settings.WebhookUrl == clean) return;
+            _settings = _settings with { WebhookUrl = clean };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool TriggerWebhookOnLimit
+    {
+        get => _settings.TriggerWebhookOnLimit;
+        set
+        {
+            if (_settings.TriggerWebhookOnLimit == value) return;
+            _settings = _settings with { TriggerWebhookOnLimit = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool TriggerWebhookOnThermal
+    {
+        get => _settings.TriggerWebhookOnThermal;
+        set
+        {
+            if (_settings.TriggerWebhookOnThermal == value) return;
+            _settings = _settings with { TriggerWebhookOnThermal = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public string WebhookStatusText
+    {
+        get => _webhookStatusText;
+        private set { _webhookStatusText = value; OnPropertyChanged(); }
+    }
+
+    public string HistoryWindowMode
+    {
+        get => _historyWindowMode;
+        set
+        {
+            if (_historyWindowMode == value) return;
+            _historyWindowMode = value;
+            OnPropertyChanged();
+            RefreshSparklineFromHistory();
+        }
+    }
+
+    public BatteryReportSummary? BatteryReport => _batteryReport;
+    public string BatteryReportStatusText
+    {
+        get => _batteryReportStatusText;
+        private set { _batteryReportStatusText = value; OnPropertyChanged(); }
+    }
+    public bool IsScanningReport
+    {
+        get => _isScanningReport;
+        private set { _isScanningReport = value; OnPropertyChanged(); }
     }
 
     public bool TopUpActive
@@ -483,6 +581,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool CanInstallUpdate => _latestUpdate?.IsUpdateAvailable == true && !_isInstallingUpdate;
+    public bool IsUpdateAvailable => _latestUpdate?.IsUpdateAvailable == true;
     public bool IsCheckingUpdates => _isCheckingUpdates;
 
     public string BatteryLevelHeadline => _telemetry.HasBattery ? $"{_telemetry.Percentage}%" : "AC Only";
@@ -499,27 +598,49 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ? $"{_telemetry.Percentage}% • {GuardStatusTitle}"
         : $"No Battery • {GuardStatusTitle}";
 
-    public string GuardStatusTitle => _guardStatus switch
-    {
-        GuardStatus.ChargingAllowed => "Charging Active",
-        GuardStatus.LimitReachedPaused => "Charge Limit Reached • Holding",
-        GuardStatus.SailingHold => "Sailing Hold Active",
-        GuardStatus.ThermalPaused => "Thermal Protection Active",
-        GuardStatus.TopUpOverride => "Top-Up to 100% Active",
-        GuardStatus.CalibrationActive => "Calibration in Progress",
-        _ => "Power Guard Monitoring"
-    };
+    public string GuardStatusTitle => IsIndonesian
+        ? _guardStatus switch
+        {
+            GuardStatus.ChargingAllowed => "Pengisian Aktif",
+            GuardStatus.LimitReachedPaused => "Batas Cas Tercapai • Menahan",
+            GuardStatus.SailingHold => "Sailing Hold Aktif",
+            GuardStatus.ThermalPaused => "Proteksi Suhu Aktif",
+            GuardStatus.TopUpOverride => "Isi Penuh 100% Aktif",
+            GuardStatus.CalibrationActive => "Kalibrasi Sedang Berjalan",
+            _ => "Penjaga Daya Memantau"
+        }
+        : _guardStatus switch
+        {
+            GuardStatus.ChargingAllowed => "Charging Active",
+            GuardStatus.LimitReachedPaused => "Charge Limit Reached • Holding",
+            GuardStatus.SailingHold => "Sailing Hold Active",
+            GuardStatus.ThermalPaused => "Thermal Protection Active",
+            GuardStatus.TopUpOverride => "Top-Up to 100% Active",
+            GuardStatus.CalibrationActive => "Calibration in Progress",
+            _ => "Power Guard Monitoring"
+        };
 
-    public string CalibrationStageTitle => _calibration.Stage switch
-    {
-        CalibrationStage.ChargingTo100 => "Stage 1 of 5 • Charging to 100%",
-        CalibrationStage.HoldingAt100 => "Stage 2 of 5 • Holding at 100%",
-        CalibrationStage.DischargingTo15 => "Stage 3 of 5 • Discharging to 15%",
-        CalibrationStage.HoldingAt15 => "Stage 4 of 5 • Holding at 15%",
-        CalibrationStage.RestoringLimit => "Stage 5 of 5 • Restoring Daily Limit",
-        CalibrationStage.Completed => "Calibration Complete",
-        _ => "Ready to Calibrate"
-    };
+    public string CalibrationStageTitle => IsIndonesian
+        ? _calibration.Stage switch
+        {
+            CalibrationStage.ChargingTo100 => "Tahap 1/5 • Mengisi ke 100%",
+            CalibrationStage.HoldingAt100 => "Tahap 2/5 • Menahan di 100%",
+            CalibrationStage.DischargingTo15 => "Tahap 3/5 • Menguras ke 15%",
+            CalibrationStage.HoldingAt15 => "Tahap 4/5 • Menahan di 15%",
+            CalibrationStage.RestoringLimit => "Tahap 5/5 • Mengembalikan Batas",
+            CalibrationStage.Completed => "Kalibrasi Selesai",
+            _ => "Siap Kalibrasi"
+        }
+        : _calibration.Stage switch
+        {
+            CalibrationStage.ChargingTo100 => "Stage 1 of 5 • Charging to 100%",
+            CalibrationStage.HoldingAt100 => "Stage 2 of 5 • Holding at 100%",
+            CalibrationStage.DischargingTo15 => "Stage 3 of 5 • Discharging to 15%",
+            CalibrationStage.HoldingAt15 => "Stage 4 of 5 • Holding at 15%",
+            CalibrationStage.RestoringLimit => "Stage 5 of 5 • Restoring Daily Limit",
+            CalibrationStage.Completed => "Calibration Complete",
+            _ => "Ready to Calibrate"
+        };
 
     public string LimitSummaryText => !_telemetry.HasBattery
         ? "Desktop / AC Power"
@@ -650,6 +771,54 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _isCheckingUpdates = false;
         OnPropertyChanged(nameof(IsCheckingUpdates));
         OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(IsUpdateAvailable));
+    }
+
+    public async Task TestWebhookAsync()
+    {
+        WebhookStatusText = "Sending test webhook...";
+        var (_, msg) = await _webhookService.SendAsync(
+            _settings.WebhookUrl,
+            "test_ping",
+            _telemetry.Percentage,
+            _settings.ChargeLimitPercent,
+            _telemetry.TemperatureCelsius > 0 ? _telemetry.TemperatureCelsius : null,
+            _oemAdapter.DetectSystemModel(),
+            bypassCooldown: true);
+        WebhookStatusText = msg;
+    }
+
+    public async Task ScanBatteryReportAsync()
+    {
+        if (_isScanningReport) return;
+        IsScanningReport = true;
+        BatteryReportStatusText = "Running powercfg /batteryreport...";
+        var summary = await _reportService.GenerateAndParseAsync();
+        _batteryReport = summary;
+        BatteryReportStatusText = summary.Success
+            ? $"{summary.SystemModel} • BIOS {summary.BiosVersion} • Connected Standby: {summary.ConnectedStandby} • {summary.RecentSessions.Count} recent sessions"
+            : $"Report unavailable: {summary.ErrorMessage}";
+        OnPropertyChanged(nameof(BatteryReport));
+        IsScanningReport = false;
+    }
+
+    public string ExportTelemetryCsv(string destinationPath) => _historyStore.ExportCsv(destinationPath);
+
+    private void RefreshSparklineFromHistory()
+    {
+        if (_historyWindowMode == "Live") return;
+        var span = _historyWindowMode == "7d" ? TimeSpan.FromDays(7) : TimeSpan.FromHours(24);
+        var points = _historyStore.GetWindow(span);
+        if (points.Count == 0) return;
+
+        WattageHistory.Clear();
+        TemperatureHistory.Clear();
+        foreach (var p in points.TakeLast(60))
+        {
+            WattageHistory.Add(Math.Round(Math.Abs(p.Wattage), 1));
+            if (p.TemperatureCelsius is > 0)
+                TemperatureHistory.Add(Math.Round(p.TemperatureCelsius.Value, 1));
+        }
     }
 
     public async Task InstallUpdateAsync()
@@ -677,6 +846,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         _timer.Stop();
         _saveDebounceTimer.Stop();
+        _historyStore.Save();
         _sleepControl.Dispose();
         if (_settings.RestoreOnQuit)
         {
@@ -802,13 +972,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (telemetry.HasBattery)
         {
-            WattageHistory.Add(Math.Round(Math.Abs(telemetry.PowerWatts), 1));
-            if (WattageHistory.Count > 30) WattageHistory.RemoveAt(0);
-
-            if (telemetry.TemperatureCelsius > 0)
+            _historyStore.Record(telemetry);
+            if (_historyWindowMode == "Live")
             {
-                TemperatureHistory.Add(Math.Round(telemetry.TemperatureCelsius, 1));
-                if (TemperatureHistory.Count > 30) TemperatureHistory.RemoveAt(0);
+                WattageHistory.Add(Math.Round(Math.Abs(telemetry.PowerWatts), 1));
+                if (WattageHistory.Count > 30) WattageHistory.RemoveAt(0);
+
+                if (telemetry.TemperatureCelsius > 0)
+                {
+                    TemperatureHistory.Add(Math.Round(telemetry.TemperatureCelsius, 1));
+                    if (TemperatureHistory.Count > 30) TemperatureHistory.RemoveAt(0);
+                }
             }
         }
 
@@ -824,9 +998,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_guardStatus != _lastNotifiedStatus && telemetry.HasBattery)
         {
             if (_guardStatus == GuardStatus.ThermalPaused)
+            {
                 NotificationRequested?.Invoke("VoltGuard Thermal Guard", $"Battery reached {_telemetry.TemperatureCelsius:F1} °C. Switching to Power Saver.");
+                if (_settings.EnableSoundAlerts)
+                    try { SystemSounds.Exclamation.Play(); } catch { }
+                if (_settings.TriggerWebhookOnThermal && !string.IsNullOrWhiteSpace(_settings.WebhookUrl))
+                    _ = _webhookService.SendAsync(_settings.WebhookUrl, "thermal_guard_triggered", _telemetry.Percentage, _settings.ChargeLimitPercent, _telemetry.TemperatureCelsius, _oemAdapter.DetectSystemModel());
+            }
             else if (_guardStatus == GuardStatus.LimitReachedPaused)
+            {
                 NotificationRequested?.Invoke("VoltGuard Charge Limit Reached", $"Battery reached {_telemetry.Percentage}%. Charge guard active.");
+                if (_settings.EnableSoundAlerts)
+                    try { SystemSounds.Asterisk.Play(); } catch { }
+                if (_settings.TriggerWebhookOnLimit && !string.IsNullOrWhiteSpace(_settings.WebhookUrl))
+                    _ = _webhookService.SendAsync(_settings.WebhookUrl, "charge_limit_reached", _telemetry.Percentage, _settings.ChargeLimitPercent, _telemetry.TemperatureCelsius, _oemAdapter.DetectSystemModel());
+            }
             _lastNotifiedStatus = _guardStatus;
         }
 

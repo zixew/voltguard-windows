@@ -16,6 +16,8 @@ public partial class App : Application
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
     private const int DwmwaUseImmersiveDarkMode = 20;
+    private const int DwmwaSystemBackdropType = 38;
+    private const int DwmsbtMainWindow = 2; // Mica on Windows 11 22H2+
 
     private Mutex? _singleInstanceMutex;
     private bool _ownsMutex;
@@ -199,6 +201,12 @@ public partial class App : Application
             if (hwnd == IntPtr.Zero) return;
             var useDark = mode == AppThemeMode.PaperLight ? 0 : 1;
             _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref useDark, sizeof(int));
+
+            if (Environment.OSVersion.Version.Build >= 22621)
+            {
+                var backdrop = DwmsbtMainWindow;
+                _ = DwmSetWindowAttribute(hwnd, DwmwaSystemBackdropType, ref backdrop, sizeof(int));
+            }
         }
         catch { }
     }
@@ -208,10 +216,10 @@ public partial class App : Application
         var res = Current.Resources;
         var (bg, surface, alt, border, primary, secondary, defaultAccent, warning, danger) = settings.Theme switch
         {
-            AppThemeMode.PaperLight => ("#F5F6F8", "#FFFFFF", "#EEF0F4", "#D1D5DB", "#111827", "#4B5563", "#047857", "#B45309", "#B91C1C"),
-            AppThemeMode.NordicMist => ("#161B22", "#212832", "#28303C", "#35404F", "#EEF2F6", "#9AA7B8", "#2DD4BF", "#FBBF24", "#F87171"),
-            AppThemeMode.MidnightAmber => ("#141210", "#211D18", "#29241E", "#3A3229", "#F7F3EE", "#B8ADA0", "#F59E0B", "#FB923C", "#F87171"),
-            _ => ("#12151A", "#1B2028", "#222832", "#2D3542", "#F2F4F8", "#A3ACB9", "#10B981", "#F59E0B", "#EF4444")
+            AppThemeMode.PaperLight => ("#F4F6F9", "#FFFFFF", "#EAEFF5", "#CBD5E1", "#0F172A", "#475569", "#047857", "#B45309", "#B91C1C"),
+            AppThemeMode.NordicMist => ("#141A22", "#1E2632", "#273140", "#38465A", "#F1F5F9", "#B6C3D4", "#2DD4BF", "#FBBF24", "#F87171"),
+            AppThemeMode.MidnightAmber => ("#13100D", "#1F1A15", "#29221B", "#3E3429", "#FAF6F0", "#CBBFB1", "#F59E0B", "#FB923C", "#F87171"),
+            _ => ("#11151B", "#1A2029", "#232B36", "#323D4E", "#F4F7FB", "#B8C2D0", "#10B981", "#F59E0B", "#EF4444")
         };
 
         var accent = IsValidHexColor(settings.AccentHex) ? settings.AccentHex : defaultAccent;
