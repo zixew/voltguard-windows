@@ -100,7 +100,15 @@ public class HardwareMatrixTests
         try
         {
             var store = new TelemetryHistoryStore(histPath);
-            var sample = new BatteryTelemetry(80, 15.2, 34.5, 46349, 53049, 222, 13.0, true, false, "Acer", ChargeControlMode.UniversalPowerGuard, false, true);
+            var sample = BatteryTelemetry.Empty with
+            {
+                HasBattery = true,
+                Percentage = 80,
+                PowerWatts = 15.2,
+                TemperatureCelsius = 34.5,
+                FullChargeCapacityMwh = 46349,
+                DesignCapacityMwh = 53049
+            };
             store.Record(sample, forceSave: true);
 
             var reloaded = new TelemetryHistoryStore(histPath);
