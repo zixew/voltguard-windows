@@ -125,14 +125,13 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.0
-          name: VoltGuard for Windows v1.4.0
+          tag_name: v1.5.0
+          name: VoltGuard for Windows v1.5.0
           body: |
-            VoltGuard for Windows v1.4.0 (Build 5).
-            - Expanded Multi-OEM hardware control (Acer Aspire 14 Care Center / WMI, Lenovo Conservation/BIOS, ASUS ATK WMI, Dell, HP, MSI) + 1-click Admin elevation
-            - Active Thermal & Force Discharge enforcement via powrprof.dll + Power Mode Overlay
-            - Automatic background update check (startup + every 4 hours) with silent in-place binary auto-update
-            - Verified visual screenshot audit across all 7 tabs & Tray Quick Popover in Dark & Light themes
+            VoltGuard for Windows v1.5.0 (Build 6).
+            - Capability-gated features aligned with Windows 10/11 & OEM documentation (removed Force Discharge, disabled Sailing Mode when OEM EC write is unavailable e.g. Acer Aspire 14, fixed false-positive probes)
+            - Always-alive LiquidBatteryCell wave + bubbles and PowerTopologyCard flow at 100% AC
+            - Active Thermal Power Guard + Unplug Alerts + Energy Monitor + Silent Auto-Updater
           files: |
             installer/Output/VoltGuard-Windows-Setup.exe
             installer/Output/VoltGuard-Windows-Setup.exe.sha256
