@@ -1,0 +1,91 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace VoltGuard.Domain;
+
+public static class VoltGuardReleaseInfo
+{
+    public const string CurrentVersion = "1.0.0";
+    public const string CurrentBuild = "1";
+    public const string WebsiteUrl = "https://voltguard-mocha.vercel.app";
+    public const string AppcastUrl = "https://voltguard-mocha.vercel.app/appcast-windows.json";
+    public const string GitHubLatestReleaseApi = "https://api.github.com/repos/zixew/voltguard-windows/releases/latest";
+    public const string DefaultInstallerUrl = "https://github.com/zixew/voltguard-windows/releases/latest/download/VoltGuard-Windows-Setup.exe";
+}
+
+public sealed record AppcastManifest(
+    [property: JsonPropertyName("version")] string Version,
+    [property: JsonPropertyName("build")] string Build,
+    [property: JsonPropertyName("publishedAt")] string PublishedAt,
+    [property: JsonPropertyName("installerURL")] string InstallerUrl,
+    [property: JsonPropertyName("sha256")] string? Sha256,
+    [property: JsonPropertyName("changesEN")] string[] ChangesEn,
+    [property: JsonPropertyName("fixesEN")] string[] FixesEn,
+    [property: JsonPropertyName("changesID")] string[] ChangesId,
+    [property: JsonPropertyName("fixesID")] string[] FixesId
+)
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    public static AppcastManifest? Parse(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            var manifest = JsonSerializer.Deserialize<AppcastManifest>(json, JsonOptions);
+            if (manifest is null || string.IsNullOrWhiteSpace(manifest.Version) || string.IsNullOrWhiteSpace(manifest.InstallerUrl))
+                return null;
+            return manifest;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    public bool IsNewerThan(string currentVersion, string currentBuild)
+    {
+        var remoteVer = ParseVersionSafe(Version);
+        var localVer = ParseVersionSafe(currentVersion);
+        var cmp = remoteVer.CompareTo(localVer);
+        if (cmp != 0) return cmp > 0;
+
+        if (int.TryParse(Build, out var remoteBuild) && int.TryParse(currentBuild, out var localBuild))
+            return remoteBuild > localBuild;
+
+        return false;
+    }
+
+    public static bool VerifySha256(byte[] fileBytes, string? expectedHex)
+    {
+        if (string.IsNullOrWhiteSpace(expectedHex)) return true;
+        var actual = Convert.ToHexString(SHA256.HashData(fileBytes));
+        return string.Equals(actual, expectedHex.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static Version ParseVersionSafe(string raw)
+    {
+        var clean = raw.TrimStart('v', 'V').Split('-')[0];
+        return System.Version.TryParse(clean, out var parsed) ? parsed : new Version(0, 0, 0);
+    }
+}
+
+public sealed record AppUpdateCheckResult(
+    string CurrentVersion,
+    string CurrentBuild,
+    string LatestVersion,
+    string LatestBuild,
+    string PublishedAt,
+    bool IsUpdateAvailable,
+    string? InstallerUrl,
+    string? ExpectedSha256,
+    string[] ChangesEn,
+    string[] FixesEn,
+    string[] ChangesId,
+    string[] FixesId,
+    DateTimeOffset CheckedAt
+);

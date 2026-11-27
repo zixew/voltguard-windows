@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>VoltGuard</AssemblyName>
+    <RootNamespace>VoltGuard.App</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.1</AssemblyVersion>
+    <FileVersion>1.0.0.1</FileVersion>
+    <Product>VoltGuard for Windows</Product>
+    <Company>VoltGuard</Company>
+    <Description>Battery protection, thermal guard, guided calibration, and schedule manager for Windows laptops.</Description>
+    <ApplicationIcon>Assets\VoltGuard.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\VoltGuard.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VoltGuard.Domain\VoltGuard.Domain.csproj" />
+    <ProjectReference Include="..\VoltGuard.Infrastructure\VoltGuard.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

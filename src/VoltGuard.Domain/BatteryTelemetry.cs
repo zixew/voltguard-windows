@@ -1,0 +1,61 @@
+namespace VoltGuard.Domain;
+
+public enum ChargeControlMode
+{
+    UniversalPowerGuard,
+    OemHardwareLimit
+}
+
+public enum GuardStatus
+{
+    Monitoring,
+    ChargingAllowed,
+    LimitReachedPaused,
+    SailingHold,
+    ThermalPaused,
+    TopUpOverride,
+    CalibrationActive
+}
+
+public sealed record BatteryTelemetry(
+    int Percentage,
+    bool IsAcConnected,
+    bool IsCharging,
+    double PowerWatts,
+    double VoltageVolts,
+    double TemperatureCelsius,
+    int DesignCapacityMwh,
+    int FullChargeCapacityMwh,
+    int RemainingCapacityMwh,
+    int CycleCount,
+    int EstimatedMinutesRemaining,
+    string OemVendor,
+    ChargeControlMode ControlMode,
+    bool OemLimitApplied,
+    DateTimeOffset SampledAt
+)
+{
+    public double HealthPercentage => DesignCapacityMwh > 0
+        ? Math.Clamp(Math.Round((double)FullChargeCapacityMwh / DesignCapacityMwh * 100.0, 1), 0, 100)
+        : 100.0;
+
+    public double WearPercentage => Math.Round(100.0 - HealthPercentage, 1);
+
+    public static BatteryTelemetry Empty { get; } = new(
+        Percentage: 0,
+        IsAcConnected: false,
+        IsCharging: false,
+        PowerWatts: 0,
+        VoltageVolts: 0,
+        TemperatureCelsius: 0,
+        DesignCapacityMwh: 0,
+        FullChargeCapacityMwh: 0,
+        RemainingCapacityMwh: 0,
+        CycleCount: 0,
+        EstimatedMinutesRemaining: 0,
+        OemVendor: "Unknown",
+        ControlMode: ChargeControlMode.UniversalPowerGuard,
+        OemLimitApplied: false,
+        SampledAt: DateTimeOffset.UtcNow
+    );
+}

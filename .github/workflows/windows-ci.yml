@@ -1,0 +1,82 @@
+name: Windows CI & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-ci
+  cancel-in-progress: true
+
+jobs:
+  build-test-package:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore & Test Domain
+        run: |
+          dotnet restore VoltGuard.sln
+          dotnet test tests/VoltGuard.Domain.Tests/VoltGuard.Domain.Tests.csproj -c Release --no-restore --verbosity normal
+
+      - name: Publish Self-Contained Win-x64
+        run: |
+          dotnet publish src/VoltGuard.App/VoltGuard.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o publish/win-x64
+
+      - name: Compile Inno Setup Installer
+        shell: cmd
+        run: |
+          "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\VoltGuard.iss
+
+      - name: Generate SHA-256 Checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash "installer\Output\VoltGuard-Windows-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hash | Out-File -FilePath "installer\Output\VoltGuard-Windows-Setup.exe.sha256" -Encoding ascii -NoNewline
+          Write-Host "Setup SHA-256: $hash"
+
+      - name: Upload CI Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoltGuard-Windows-x64
+          path: |
+            installer/Output/VoltGuard-Windows-Setup.exe
+            installer/Output/VoltGuard-Windows-Setup.exe.sha256
+            publish/win-x64/VoltGuard.exe
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: VoltGuard for Windows v1.0.0
+          body: |
+            VoltGuard for Windows v1.0.0 (Build 1).
+            - Hybrid OEM Charge Limit + Universal Power Guard
+            - Real-time WMI Battery & Thermal Guard
+            - 5-Stage Guided Calibration & Weekday Schedules
+            - System Tray Live Percentage & Silent HTTPS Auto-Updater
+          files: |
+            installer/Output/VoltGuard-Windows-Setup.exe
+            installer/Output/VoltGuard-Windows-Setup.exe.sha256
+            publish/win-x64/VoltGuard.exe
+          make_latest: true

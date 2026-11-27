@@ -1,0 +1,502 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows.Threading;
+using VoltGuard.Domain;
+using VoltGuard.Infrastructure;
+
+namespace VoltGuard.App.ViewModels;
+
+public sealed class MainViewModel : INotifyPropertyChanged
+{
+    private readonly JsonSettingsStore _settingsStore;
+    private readonly WindowsBatteryTelemetryProvider _telemetryProvider;
+    private readonly OemChargeLimitAdapter _oemAdapter;
+    private readonly WindowsPowerPlanService _powerPlanService;
+    private readonly ProcessEnergyMonitor _processMonitor;
+    private readonly WindowsUpdateService _updateService;
+    private readonly StartupRegistryService _startupService;
+    private readonly DispatcherTimer _timer;
+
+    private AppSettings _settings;
+    private BatteryTelemetry _telemetry = BatteryTelemetry.Empty;
+    private GuardStatus _guardStatus = GuardStatus.Monitoring;
+    private CalibrationState _calibration = CalibrationState.Idle();
+    private AppUpdateCheckResult? _latestUpdate;
+    private ChargeControlMode _controlMode = ChargeControlMode.UniversalPowerGuard;
+    private bool _oemLimitApplied;
+    private string _oemNote = "Detecting power subsystem...";
+    private bool _topUpActive;
+    private bool _isSailingHolding;
+    private GuardStatus _lastNotifiedStatus = GuardStatus.Monitoring;
+    private int _selectedTabIndex;
+    private string _energyFilter = "All";
+    private string _updateStatusText = "Ready to check for updates.";
+    private double _updateProgress;
+    private bool _isCheckingUpdates;
+    private bool _isInstallingUpdate;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public event Action<AppThemeMode>? ThemeChanged;
+    public event Action<BatteryTelemetry, GuardStatus>? TelemetryUpdated;
+    public event Action<string, string>? NotificationRequested;
+
+    public ObservableCollection<EnergyProcessEntry> FilteredProcesses { get; } = [];
+    public ObservableCollection<ScheduleRule> Schedules { get; } = [];
+    public ObservableCollection<string> UpdateChangelog { get; } = [];
+
+    private IReadOnlyList<EnergyProcessEntry> _allProcesses = [];
+
+    public MainViewModel(
+        JsonSettingsStore settingsStore,
+        WindowsBatteryTelemetryProvider telemetryProvider,
+        OemChargeLimitAdapter oemAdapter,
+        WindowsPowerPlanService powerPlanService,
+        ProcessEnergyMonitor processMonitor,
+        WindowsUpdateService updateService,
+        StartupRegistryService startupService)
+    {
+        _settingsStore = settingsStore;
+        _telemetryProvider = telemetryProvider;
+        _oemAdapter = oemAdapter;
+        _powerPlanService = powerPlanService;
+        _processMonitor = processMonitor;
+        _updateService = updateService;
+        _startupService = startupService;
+
+        _settings = _settingsStore.Load();
+        _powerPlanService.CaptureInitialPlan();
+
+        foreach (var rule in _settings.Schedules)
+            Schedules.Add(rule);
+
+        ApplyLimitToHardware();
+        RefreshTelemetry();
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _timer.Tick += (_, _) => OnTick();
+        _timer.Start();
+    }
+
+    public AppSettings Settings => _settings;
+    public BatteryTelemetry Telemetry => _telemetry;
+    public GuardStatus GuardStatus => _guardStatus;
+    public CalibrationState Calibration => _calibration;
+    public string OemNote => _oemNote;
+    public string CurrentVersionLabel => $"VoltGuard Windows v{VoltGuardReleaseInfo.CurrentVersion} (Build {VoltGuardReleaseInfo.CurrentBuild})";
+
+    public int SelectedTabIndex
+    {
+        get => _selectedTabIndex;
+        set { _selectedTabIndex = value; OnPropertyChanged(); }
+    }
+
+    public int ChargeLimitPercent
+    {
+        get => _settings.ChargeLimitPercent;
+        set
+        {
+            var clamped = Math.Clamp(value, 50, 100);
+            if (_settings.ChargeLimitPercent == clamped) return;
+            _settings = _settings with { ChargeLimitPercent = clamped };
+            SaveAndApplyPolicy();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LimitSummaryText));
+        }
+    }
+
+    public bool IsLimitEnabled
+    {
+        get => _settings.IsLimitEnabled;
+        set
+        {
+            if (_settings.IsLimitEnabled == value) return;
+            _settings = _settings with { IsLimitEnabled = value };
+            SaveAndApplyPolicy();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsSailingEnabled
+    {
+        get => _settings.IsSailingEnabled;
+        set
+        {
+            if (_settings.IsSailingEnabled == value) return;
+            _settings = _settings with { IsSailingEnabled = value };
+            SaveAndApplyPolicy();
+            OnPropertyChanged();
+        }
+    }
+
+    public int SailingHysteresisPercent
+    {
+        get => _settings.SailingHysteresisPercent;
+        set
+        {
+            var clamped = Math.Clamp(value, 2, 15);
+            if (_settings.SailingHysteresisPercent == clamped) return;
+            _settings = _settings with { SailingHysteresisPercent = clamped };
+            SaveAndApplyPolicy();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsThermalGuardEnabled
+    {
+        get => _settings.IsThermalGuardEnabled;
+        set
+        {
+            if (_settings.IsThermalGuardEnabled == value) return;
+            _settings = _settings with { IsThermalGuardEnabled = value };
+            SaveAndApplyPolicy();
+            OnPropertyChanged();
+        }
+    }
+
+    public double MaxTemperatureCelsius
+    {
+        get => _settings.MaxTemperatureCelsius;
+        set
+        {
+            var clamped = Math.Round(Math.Clamp(value, 30.0, 50.0), 1);
+            if (Math.Abs(_settings.MaxTemperatureCelsius - clamped) < 0.05) return;
+            _settings = _settings with { MaxTemperatureCelsius = clamped };
+            SaveAndApplyPolicy();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool LaunchAtStartup
+    {
+        get => _settings.LaunchAtStartup;
+        set
+        {
+            if (_settings.LaunchAtStartup == value) return;
+            _settings = _settings with { LaunchAtStartup = value };
+            _startupService.SetEnabled(value);
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool RestoreOnQuit
+    {
+        get => _settings.RestoreOnQuit;
+        set
+        {
+            _settings = _settings with { RestoreOnQuit = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool ShowTrayPercentage
+    {
+        get => _settings.ShowTrayPercentage;
+        set
+        {
+            _settings = _settings with { ShowTrayPercentage = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool EnableTrayNotifications
+    {
+        get => _settings.EnableTrayNotifications;
+        set
+        {
+            _settings = _settings with { EnableTrayNotifications = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsLightTheme
+    {
+        get => _settings.Theme == AppThemeMode.PaperLight;
+        set
+        {
+            var mode = value ? AppThemeMode.PaperLight : AppThemeMode.ObsidianDark;
+            if (_settings.Theme == mode) return;
+            _settings = _settings with { Theme = mode };
+            _settingsStore.Save(_settings);
+            ThemeChanged?.Invoke(mode);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsIndonesian
+    {
+        get => _settings.Language == AppLanguage.Indonesian;
+        set
+        {
+            var lang = value ? AppLanguage.Indonesian : AppLanguage.English;
+            if (_settings.Language == lang) return;
+            _settings = _settings with { Language = lang };
+            _settingsStore.Save(_settings);
+            RefreshChangelogList();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool TopUpActive
+    {
+        get => _topUpActive;
+        set
+        {
+            _topUpActive = value;
+            ApplyLimitToHardware();
+            OnPropertyChanged();
+        }
+    }
+
+    public string EnergyFilter
+    {
+        get => _energyFilter;
+        set
+        {
+            _energyFilter = value;
+            ApplyProcessFilter();
+            OnPropertyChanged();
+        }
+    }
+
+    public string UpdateStatusText
+    {
+        get => _updateStatusText;
+        private set { _updateStatusText = value; OnPropertyChanged(); }
+    }
+
+    public double UpdateProgress
+    {
+        get => _updateProgress;
+        private set { _updateProgress = value; OnPropertyChanged(); }
+    }
+
+    public bool CanInstallUpdate => _latestUpdate?.IsUpdateAvailable == true && !_isInstallingUpdate;
+    public bool IsCheckingUpdates => _isCheckingUpdates;
+
+    public string LimitSummaryText => TopUpActive
+        ? "Top-Up Active (100%)"
+        : $"{_settings.ChargeLimitPercent}% Daily Cap";
+
+    public string BatteryHealthText => _telemetry.DesignCapacityMwh > 0
+        ? $"{_telemetry.HealthPercentage:F1}% ({_telemetry.FullChargeCapacityMwh} / {_telemetry.DesignCapacityMwh} mWh)"
+        : "Battery health telemetry active";
+
+    public string PowerFlowText => _telemetry.PowerWatts switch
+    {
+        > 0.1 => $"+{_telemetry.PowerWatts:F1} W Charging",
+        < -0.1 => $"{_telemetry.PowerWatts:F1} W Discharging",
+        _ => _telemetry.IsAcConnected ? "0.0 W Idle on AC" : "On Battery"
+    };
+
+    public string TemperatureText => _telemetry.TemperatureCelsius > 0
+        ? $"{_telemetry.TemperatureCelsius:F1} °C"
+        : "Sensor N/A";
+
+    public void ToggleLimitCommand() => IsLimitEnabled = !IsLimitEnabled;
+    public void ToggleTopUpCommand() => TopUpActive = !TopUpActive;
+
+    public void StartCalibrationCommand()
+    {
+        _calibration = _calibration.Start(_settings.ChargeLimitPercent, DateTimeOffset.Now);
+        _topUpActive = true;
+        ApplyLimitToHardware();
+        OnPropertyChanged(nameof(Calibration));
+    }
+
+    public void CancelCalibrationCommand()
+    {
+        _calibration = CalibrationState.Idle(_settings.ChargeLimitPercent);
+        _topUpActive = false;
+        ApplyLimitToHardware();
+        OnPropertyChanged(nameof(Calibration));
+    }
+
+    public void SetPowerPlanBalanced() => _powerPlanService.SetPowerPlan(WindowsPowerPlanService.BalancedGuid);
+    public void SetPowerPlanSaver() => _powerPlanService.SetPowerPlan(WindowsPowerPlanService.PowerSaverGuid);
+
+    public void AddQuickSchedule(string name, int hour, int minute, int targetLimit, bool calibrate)
+    {
+        var rule = new ScheduleRule(
+            Guid.NewGuid(),
+            string.IsNullOrWhiteSpace(name) ? "Custom Schedule" : name.Trim(),
+            [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday],
+            new TimeOnly(hour, minute),
+            Math.Clamp(targetLimit, 50, 100),
+            calibrate,
+            true
+        );
+        Schedules.Add(rule);
+        _settings = _settings with { Schedules = Schedules.ToList() };
+        _settingsStore.Save(_settings);
+    }
+
+    public void RemoveSchedule(ScheduleRule rule)
+    {
+        Schedules.Remove(rule);
+        _settings = _settings with { Schedules = Schedules.ToList() };
+        _settingsStore.Save(_settings);
+    }
+
+    public void TerminateEnergyProcess(EnergyProcessEntry entry)
+    {
+        if (_processMonitor.TryTerminateProcess(entry.ProcessId))
+            RefreshProcesses();
+    }
+
+    public async Task CheckForUpdatesAsync()
+    {
+        if (_isCheckingUpdates) return;
+        _isCheckingUpdates = true;
+        OnPropertyChanged(nameof(IsCheckingUpdates));
+        UpdateStatusText = "Checking VoltGuard Windows appcast...";
+
+        var result = await _updateService.CheckForUpdatesAsync();
+        _latestUpdate = result;
+        RefreshChangelogList();
+
+        UpdateStatusText = result.IsUpdateAvailable
+            ? $"Update available: v{result.LatestVersion} (Build {result.LatestBuild}) • Published {result.PublishedAt}"
+            : $"You are up to date (v{result.CurrentVersion}).";
+
+        _isCheckingUpdates = false;
+        OnPropertyChanged(nameof(IsCheckingUpdates));
+        OnPropertyChanged(nameof(CanInstallUpdate));
+    }
+
+    public async Task InstallUpdateAsync()
+    {
+        if (_latestUpdate is null || !_latestUpdate.IsUpdateAvailable || _isInstallingUpdate) return;
+        _isInstallingUpdate = true;
+        OnPropertyChanged(nameof(CanInstallUpdate));
+        UpdateStatusText = $"Downloading VoltGuard v{_latestUpdate.LatestVersion}...";
+
+        var progress = new Progress<double>(pct => UpdateProgress = pct);
+        var (success, message) = await _updateService.DownloadAndInstallUpdateAsync(_latestUpdate, progress);
+        UpdateStatusText = message;
+
+        if (!success)
+        {
+            _isInstallingUpdate = false;
+            OnPropertyChanged(nameof(CanInstallUpdate));
+        }
+    }
+
+    public void CleanupOnQuit()
+    {
+        _timer.Stop();
+        if (_settings.RestoreOnQuit)
+        {
+            _oemAdapter.TryApplyHardwareLimit(100, false);
+            _powerPlanService.RestoreInitialPlan();
+        }
+    }
+
+    private void OnTick()
+    {
+        RefreshTelemetry();
+        RefreshProcesses();
+        EvaluateSchedules();
+    }
+
+    private void RefreshTelemetry()
+    {
+        var vendor = _oemAdapter.DetectManufacturer();
+        _telemetry = _telemetryProvider.ReadTelemetry(vendor, _controlMode, _oemLimitApplied);
+
+        var policy = _settings.ToPolicy(_topUpActive);
+        if (_telemetry.Percentage >= policy.EffectiveTargetLimit)
+            _isSailingHolding = true;
+        else if (_telemetry.Percentage <= policy.SailingFloorPercent)
+            _isSailingHolding = false;
+
+        if (_calibration.Stage is not CalibrationStage.Idle and not CalibrationStage.Completed)
+        {
+            _calibration = _calibration.Advance(_telemetry, DateTimeOffset.Now);
+            if (_calibration.Stage == CalibrationStage.Completed)
+            {
+                _topUpActive = false;
+                ApplyLimitToHardware();
+            }
+            OnPropertyChanged(nameof(Calibration));
+        }
+
+        _guardStatus = policy.EvaluateStatus(_telemetry, _isSailingHolding, _calibration.Stage);
+
+        if (_guardStatus != _lastNotifiedStatus)
+        {
+            if (_guardStatus == GuardStatus.ThermalPaused)
+                NotificationRequested?.Invoke("VoltGuard Thermal Guard", $"Battery reached {_telemetry.TemperatureCelsius:F1} °C. Pausing charge / switching to Power Saver.");
+            else if (_guardStatus == GuardStatus.LimitReachedPaused)
+                NotificationRequested?.Invoke("VoltGuard Charge Limit Reached", $"Battery reached {_telemetry.Percentage}%. Charge guard active.");
+            _lastNotifiedStatus = _guardStatus;
+        }
+
+        OnPropertyChanged(nameof(Telemetry));
+        OnPropertyChanged(nameof(GuardStatus));
+        OnPropertyChanged(nameof(BatteryHealthText));
+        OnPropertyChanged(nameof(PowerFlowText));
+        OnPropertyChanged(nameof(TemperatureText));
+        TelemetryUpdated?.Invoke(_telemetry, _guardStatus);
+    }
+
+    private void RefreshProcesses()
+    {
+        _allProcesses = _processMonitor.SampleTopProcesses();
+        ApplyProcessFilter();
+    }
+
+    private void ApplyProcessFilter()
+    {
+        FilteredProcesses.Clear();
+        foreach (var item in _allProcesses)
+        {
+            if (_energyFilter == "All" || item.Impact.ToString() == _energyFilter)
+                FilteredProcesses.Add(item);
+        }
+    }
+
+    private void EvaluateSchedules()
+    {
+        var due = ChargePolicy.FindDueRule(Schedules, DateTime.Now, TimeSpan.FromSeconds(30));
+        if (due is null) return;
+
+        if (due.StartCalibration && _calibration.Stage == CalibrationStage.Idle)
+            StartCalibrationCommand();
+        else if (due.TargetLimitPercent != _settings.ChargeLimitPercent)
+            ChargeLimitPercent = due.TargetLimitPercent;
+    }
+
+    private void SaveAndApplyPolicy()
+    {
+        _settingsStore.Save(_settings);
+        ApplyLimitToHardware();
+        RefreshTelemetry();
+    }
+
+    private void ApplyLimitToHardware()
+    {
+        var effective = _topUpActive ? 100 : _settings.ChargeLimitPercent;
+        var (mode, applied, note) = _oemAdapter.TryApplyHardwareLimit(effective, _settings.IsLimitEnabled);
+        _controlMode = mode;
+        _oemLimitApplied = applied;
+        _oemNote = note;
+        OnPropertyChanged(nameof(OemNote));
+    }
+
+    private void RefreshChangelogList()
+    {
+        UpdateChangelog.Clear();
+        if (_latestUpdate is null) return;
+        var items = IsIndonesian ? _latestUpdate.ChangesId.Concat(_latestUpdate.FixesId) : _latestUpdate.ChangesEn.Concat(_latestUpdate.FixesEn);
+        foreach (var line in items)
+            UpdateChangelog.Add("• " + line);
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

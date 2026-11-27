@@ -1,0 +1,76 @@
+namespace VoltGuard.Domain;
+
+public enum AppThemeMode
+{
+    ObsidianDark,
+    PaperLight
+}
+
+public enum AppLanguage
+{
+    English,
+    Indonesian
+}
+
+public sealed record AppSettings(
+    int ChargeLimitPercent,
+    bool IsLimitEnabled,
+    bool IsSailingEnabled,
+    int SailingHysteresisPercent,
+    bool IsThermalGuardEnabled,
+    double MaxTemperatureCelsius,
+    bool LaunchAtStartup,
+    bool RestoreOnQuit,
+    bool ShowTrayPercentage,
+    bool EnableTrayNotifications,
+    AppThemeMode Theme,
+    AppLanguage Language,
+    List<ScheduleRule> Schedules
+)
+{
+    public static AppSettings Default { get; } = new(
+        ChargeLimitPercent: 80,
+        IsLimitEnabled: true,
+        IsSailingEnabled: true,
+        SailingHysteresisPercent: 5,
+        IsThermalGuardEnabled: true,
+        MaxTemperatureCelsius: 38.0,
+        LaunchAtStartup: false,
+        RestoreOnQuit: true,
+        ShowTrayPercentage: true,
+        EnableTrayNotifications: true,
+        Theme: AppThemeMode.ObsidianDark,
+        Language: AppLanguage.English,
+        Schedules:
+        [
+            new ScheduleRule(
+                Id: Guid.Parse("11111111-1111-1111-1111-111111111111"),
+                Name: "Weekday Desk",
+                Days: [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday],
+                TriggerTime: new TimeOnly(8, 30),
+                TargetLimitPercent: 80,
+                StartCalibration: false,
+                IsEnabled: true
+            ),
+            new ScheduleRule(
+                Id: Guid.Parse("22222222-2222-2222-2222-222222222222"),
+                Name: "Friday Travel Top-Up",
+                Days: [DayOfWeek.Friday],
+                TriggerTime: new TimeOnly(16, 0),
+                TargetLimitPercent: 100,
+                StartCalibration: false,
+                IsEnabled: false
+            )
+        ]
+    );
+
+    public ChargePolicy ToPolicy(bool topUpTo100Active) => new(
+        ChargeLimitPercent: ChargeLimitPercent,
+        IsLimitEnabled: IsLimitEnabled,
+        IsSailingEnabled: IsSailingEnabled,
+        SailingHysteresisPercent: SailingHysteresisPercent,
+        IsThermalGuardEnabled: IsThermalGuardEnabled,
+        MaxTemperatureCelsius: MaxTemperatureCelsius,
+        TopUpTo100Active: topUpTo100Active
+    );
+}
