@@ -47,6 +47,7 @@ public partial class App : Application
         var powerPlanService = new WindowsPowerPlanService();
         var processMonitor = new ProcessEnergyMonitor();
         var startupService = new StartupRegistryService();
+        var sleepControl = new SleepControlService();
 
         _viewModel = new MainViewModel(
             settingsStore,
@@ -55,7 +56,10 @@ public partial class App : Application
             powerPlanService,
             processMonitor,
             updateService,
-            startupService);
+            startupService,
+            sleepControl);
+
+        ApplyCliAutomationArgs(e.Args, _viewModel);
 
         ApplyTheme(_viewModel.Settings);
         _viewModel.ThemeSettingsChanged += OnThemeSettingsChanged;
@@ -77,6 +81,21 @@ public partial class App : Application
 
         if (!e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase))
             _mainWindow.Show();
+    }
+
+    public static void ApplyCliAutomationArgs(string[] args, MainViewModel vm)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (args[i].Equals("--limit", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length && int.TryParse(args[i + 1], out var pct))
+                vm.ApplyLimitPreset(Math.Clamp(pct, 50, 100));
+            else if (args[i].Equals("--topup", StringComparison.OrdinalIgnoreCase))
+                vm.TopUpActive = true;
+            else if (args[i].Equals("--power-saver", StringComparison.OrdinalIgnoreCase))
+                vm.SetPowerPlanSaver();
+            else if (args[i].Equals("--balanced", StringComparison.OrdinalIgnoreCase))
+                vm.SetPowerPlanBalanced();
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)

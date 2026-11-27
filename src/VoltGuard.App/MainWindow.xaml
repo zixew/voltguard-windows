@@ -497,7 +497,18 @@
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <CheckBox Content="Show Live Battery Percentage in System Tray Icon" IsChecked="{Binding ShowTrayPercentage, Mode=TwoWay}" Margin="0,0,0,12"/>
+                                <TextBlock Text="Tray Icon &amp; Quick Popover" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <TextBlock Text="System Tray Badge Mode" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <ComboBox SelectedValue="{Binding TrayStyleName, Mode=TwoWay}" SelectedValuePath="Content" Width="150" HorizontalAlignment="Right">
+                                        <ComboBoxItem Content="Percentage"/>
+                                        <ComboBoxItem Content="Wattage"/>
+                                        <ComboBoxItem Content="Temperature"/>
+                                        <ComboBoxItem Content="Shield"/>
+                                    </ComboBox>
+                                </DockPanel>
+                                <CheckBox Content="Show Live Badge in System Tray Icon" IsChecked="{Binding ShowTrayPercentage, Mode=TwoWay}" Margin="0,0,0,10"/>
+                                <CheckBox Content="Show Quick Limit Chips (60% / 80% / 100%) in Tray Popover" IsChecked="{Binding PopoverShowQuickLimits, Mode=TwoWay}" Margin="0,0,0,10"/>
                                 <CheckBox Content="Bahasa Indonesia (changelog &amp; localized labels)" IsChecked="{Binding IsIndonesian, Mode=TwoWay}"/>
                             </StackPanel>
                         </Border>
@@ -512,18 +523,30 @@
                         <TextBlock Text="System Safety &amp; Diagnostics" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <CheckBox Content="Launch VoltGuard automatically on Windows Startup" IsChecked="{Binding LaunchAtStartup, Mode=TwoWay}" Margin="0,0,0,12"/>
-                                <CheckBox Content="Restore default Windows Power Plan &amp; 100% cap on Quit" IsChecked="{Binding RestoreOnQuit, Mode=TwoWay}" Margin="0,0,0,12"/>
+                                <CheckBox Content="Launch VoltGuard automatically on Windows Startup" IsChecked="{Binding LaunchAtStartup, Mode=TwoWay}" Margin="0,0,0,10"/>
+                                <CheckBox Content="Keep laptop awake during 5-Stage Calibration &amp; Top-Up (Sleep Control)" IsChecked="{Binding PreventSleepDuringActiveGuard, Mode=TwoWay}" Margin="0,0,0,10"/>
+                                <CheckBox Content="Restore default Windows Power Plan &amp; 100% cap on Quit" IsChecked="{Binding RestoreOnQuit, Mode=TwoWay}" Margin="0,0,0,10"/>
                                 <CheckBox Content="Enable Windows Tray Alerts (Thermal &amp; Charge Limit)" IsChecked="{Binding EnableTrayNotifications, Mode=TwoWay}"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource CardBorderStyle}">
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
                                 <TextBlock Text="Hardware Adapter Status &amp; Privileges" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                 <TextBlock Text="{Binding Telemetry.OemVendor, StringFormat=Detected OEM: {0}}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding AdminPrivilegeLabel}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding OemNote}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                <Button Content="Restart as Administrator (for OEM BIOS/WMI)" Style="{DynamicResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="OnRestartAsAdminClick"/>
+                                <WrapPanel>
+                                    <Button Content="{Binding RecommendedOemAppLabel}" Style="{DynamicResource PrimaryButtonStyle}" Margin="0,0,8,4" Click="OnOpenOemAppClick"/>
+                                    <Button Content="Restart as Administrator (OEM BIOS/WMI)" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,0,4" Click="OnRestartAsAdminClick"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Windows 10/11 Compatibility &amp; CLI Automation" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                <TextBlock Text="Universal: Charge Alerts, Thermal Power Guard (PowerSaver + BetterBattery), Energy Monitor, Calibration, Schedules, Sleep Control, Customizable Tray &amp; Popover, Silent Auto-Update." Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="OEM Firmware Dependent: Hardware EC Charge Cut &amp; Sailing Mode (Lenovo/ASUS writable WMI; Acer Aspire 14 uses Acer Care Center / Sense for 80% EC limit)." Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="CLI Shortcuts: VoltGuard.exe --limit 80 | --topup | --power-saver | --balanced" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

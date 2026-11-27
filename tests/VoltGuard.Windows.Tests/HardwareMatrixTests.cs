@@ -32,6 +32,21 @@ public class HardwareMatrixTests
     }
 
     [Fact]
+    public void SleepControl_And_TrayFormat_WorkAcrossStyles()
+    {
+        using var sleep = new SleepControlService();
+        sleep.SetPreventSleep(true);
+        Assert.True(sleep.IsPreventingSleep);
+        sleep.SetPreventSleep(false);
+        Assert.False(sleep.IsPreventingSleep);
+
+        var t = BatteryTelemetry.Empty with { Percentage = 82, PowerWatts = 19.4, TemperatureCelsius = 35.2 };
+        Assert.Equal("82", VoltGuard.App.Tray.TrayIconController.FormatTrayLabel(t, TrayIconStyle.Percentage));
+        Assert.Equal("19W", VoltGuard.App.Tray.TrayIconController.FormatTrayLabel(t, TrayIconStyle.Wattage));
+        Assert.Equal("35°", VoltGuard.App.Tray.TrayIconController.FormatTrayLabel(t, TrayIconStyle.Temperature));
+    }
+
+    [Fact]
     public void ProcessEnergyMonitor_ProtectsCriticalSystemAndSelfProcesses()
     {
         Assert.True(ProcessEnergyMonitor.IsProtectedProcess(4, "System"));

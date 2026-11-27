@@ -170,6 +170,48 @@ public sealed class OemChargeLimitAdapter
         return (ChargeControlMode.UniversalPowerGuard, false, fallbackCaps);
     }
 
+    public string GetRecommendedOemAppName() => ClassifyVendor(DetectManufacturer()) switch
+    {
+        OemVendorFamily.Acer => "Acer Care Center / Acer Sense",
+        OemVendorFamily.Lenovo => "Lenovo Vantage",
+        OemVendorFamily.Asus => "MyASUS",
+        OemVendorFamily.Dell => "Dell Power Manager / Optimizer",
+        OemVendorFamily.Hp => "HP Power Manager / myHP",
+        OemVendorFamily.Msi => "MSI Center",
+        OemVendorFamily.MicrosoftSurface => "Surface App",
+        _ => "Windows Power Settings"
+    };
+
+    public bool TryLaunchOemPowerApp()
+    {
+        var family = ClassifyVendor(DetectManufacturer());
+        var candidates = family switch
+        {
+            OemVendorFamily.Acer => new[] { "acercarecenter:", "acersense:", "ms-settings:powersleep" },
+            OemVendorFamily.Lenovo => new[] { "lenovo-vantage3:", "ms-settings:powersleep" },
+            OemVendorFamily.Asus => new[] { "myasus:", "ms-settings:powersleep" },
+            OemVendorFamily.Dell => new[] { "ms-settings:powersleep" },
+            OemVendorFamily.Hp => new[] { "ms-settings:powersleep" },
+            OemVendorFamily.Msi => new[] { "ms-settings:powersleep" },
+            _ => new[] { "ms-settings:powersleep" }
+        };
+
+        foreach (var uri in candidates)
+        {
+            try
+            {
+                using var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = uri,
+                    UseShellExecute = true
+                });
+                return true;
+            }
+            catch { }
+        }
+        return false;
+    }
+
     private static bool TryApplyAcerCareRegistry(bool enable80Cap, out bool accessDenied)
     {
         accessDenied = false;

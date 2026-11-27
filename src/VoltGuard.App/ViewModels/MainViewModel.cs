@@ -16,6 +16,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly ProcessEnergyMonitor _processMonitor;
     private readonly WindowsUpdateService _updateService;
     private readonly StartupRegistryService _startupService;
+    private readonly SleepControlService _sleepControl;
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _saveDebounceTimer;
     private readonly DispatcherTimer _autoUpdateTimer;
@@ -63,6 +64,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ProcessEnergyMonitor processMonitor,
         WindowsUpdateService updateService,
         StartupRegistryService startupService,
+        SleepControlService? sleepControl = null,
         bool startTimers = true)
     {
         _settingsStore = settingsStore;
@@ -72,6 +74,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _processMonitor = processMonitor;
         _updateService = updateService;
         _startupService = startupService;
+        _sleepControl = sleepControl ?? new SleepControlService();
 
         _settings = _settingsStore.Load();
         if (_startupService.IsEnabled() != _settings.LaunchAtStartup)
@@ -227,6 +230,58 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             TelemetryUpdated?.Invoke(_telemetry, _guardStatus);
         }
     }
+
+    public string TrayStyleName
+    {
+        get => _settings.TrayStyle.ToString();
+        set
+        {
+            if (Enum.TryParse<TrayIconStyle>(value, out var parsed) && _settings.TrayStyle != parsed)
+            {
+                _settings = _settings with { TrayStyle = parsed };
+                _settingsStore.Save(_settings);
+                OnPropertyChanged();
+                TelemetryUpdated?.Invoke(_telemetry, _guardStatus);
+            }
+        }
+    }
+
+    public bool PopoverCompactMode
+    {
+        get => _settings.PopoverCompactMode;
+        set
+        {
+            _settings = _settings with { PopoverCompactMode = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool PopoverShowQuickLimits
+    {
+        get => _settings.PopoverShowQuickLimits;
+        set
+        {
+            _settings = _settings with { PopoverShowQuickLimits = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool PreventSleepDuringActiveGuard
+    {
+        get => _settings.PreventSleepDuringActiveGuard;
+        set
+        {
+            _settings = _settings with { PreventSleepDuringActiveGuard = value };
+            _settingsStore.Save(_settings);
+            SyncSleepControl();
+            OnPropertyChanged();
+        }
+    }
+
+    public string RecommendedOemAppLabel => $"Open {_oemAdapter.GetRecommendedOemAppName()}";
+    public void OpenOemPowerAppCommand() => _oemAdapter.TryLaunchOemPowerApp();
 
     public bool EnableTrayNotifications
     {
@@ -560,11 +615,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         _timer.Stop();
         _saveDebounceTimer.Stop();
+        _sleepControl.Dispose();
         if (_settings.RestoreOnQuit)
         {
             _oemAdapter.TryApplyHardwareLimit(100, false);
             _powerPlanService.RestoreInitialPlan();
         }
+    }
+
+    private void SyncSleepControl()
+    {
+        var shouldPrevent = _settings.PreventSleepDuringActiveGuard &&
+                            (_calibration.Stage is not CalibrationStage.Idle and not CalibrationStage.Completed || _topUpActive);
+        _sleepControl.SetPreventSleep(shouldPrevent);
     }
 
     public void Dispose()
@@ -693,6 +756,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _powerPlanService.EnforceThermalOrDischargeProtection();
         else
             _powerPlanService.ReleaseThermalOrDischargeProtection();
+
+        SyncSleepControl();
 
         if (_guardStatus != _lastNotifiedStatus && telemetry.HasBattery)
         {

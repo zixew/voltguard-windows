@@ -14,6 +14,14 @@ public enum AppLanguage
     Indonesian
 }
 
+public enum TrayIconStyle
+{
+    Percentage,
+    Wattage,
+    Temperature,
+    Shield
+}
+
 public sealed record AppSettings(
     int ChargeLimitPercent,
     bool IsLimitEnabled,
@@ -24,6 +32,10 @@ public sealed record AppSettings(
     bool LaunchAtStartup,
     bool RestoreOnQuit,
     bool ShowTrayPercentage,
+    TrayIconStyle TrayStyle,
+    bool PopoverCompactMode,
+    bool PopoverShowQuickLimits,
+    bool PreventSleepDuringActiveGuard,
     bool EnableTrayNotifications,
     bool AutoCheckUpdates,
     bool AutoInstallSilentUpdates,
@@ -44,6 +56,10 @@ public sealed record AppSettings(
         LaunchAtStartup: false,
         RestoreOnQuit: true,
         ShowTrayPercentage: true,
+        TrayStyle: TrayIconStyle.Percentage,
+        PopoverCompactMode: false,
+        PopoverShowQuickLimits: true,
+        PreventSleepDuringActiveGuard: true,
         EnableTrayNotifications: true,
         AutoCheckUpdates: true,
         AutoInstallSilentUpdates: true,

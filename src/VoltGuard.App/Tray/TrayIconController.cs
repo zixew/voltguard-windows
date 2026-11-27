@@ -18,8 +18,7 @@ public sealed class TrayIconController : IDisposable
     private readonly ToolStripMenuItem _toggleLimitItem;
     private readonly ToolStripMenuItem _topUpItem;
     private Icon? _currentIcon;
-    private int _lastIconPercent = -1;
-    private GuardStatus _lastIconStatus = (GuardStatus)(-1);
+    private string _lastIconKey = "";
 
     public event Action? TrayLeftClicked;
     public event Action? OpenDashboardRequested;
@@ -79,31 +78,45 @@ public sealed class TrayIconController : IDisposable
 
         _toggleLimitItem.Text = settings.IsLimitEnabled ? "Pause Charge Guard" : "Resume Charge Guard";
 
-        if (settings.ShowTrayPercentage && telemetry.HasBattery &&
-            (_lastIconPercent != telemetry.Percentage || _lastIconStatus != status))
+        var label = FormatTrayLabel(telemetry, settings.TrayStyle);
+        var nextKey = $"{settings.TrayStyle}:{label}:{status}:{settings.ShowTrayPercentage}:{telemetry.HasBattery}";
+
+        if (settings.ShowTrayPercentage && settings.TrayStyle != TrayIconStyle.Shield && telemetry.HasBattery)
         {
-            var nextIcon = CreatePercentageIcon(telemetry.Percentage, status);
-            _notifyIcon.Icon = nextIcon;
-            _currentIcon?.Dispose();
-            _currentIcon = nextIcon;
-            _lastIconPercent = telemetry.Percentage;
-            _lastIconStatus = status;
+            if (_lastIconKey != nextKey)
+            {
+                var nextIcon = CreateBadgeIcon(label, status);
+                _notifyIcon.Icon = nextIcon;
+                _currentIcon?.Dispose();
+                _currentIcon = nextIcon;
+                _lastIconKey = nextKey;
+            }
         }
-        else if ((!settings.ShowTrayPercentage || !telemetry.HasBattery) && _currentIcon is not null)
+        else if (_currentIcon is not null)
         {
             _notifyIcon.Icon = SystemIcons.Shield;
             _currentIcon.Dispose();
             _currentIcon = null;
-            _lastIconPercent = -1;
+            _lastIconKey = "";
         }
     }
+
+    public static string FormatTrayLabel(BatteryTelemetry telemetry, TrayIconStyle style) => style switch
+    {
+        TrayIconStyle.Wattage => $"{Math.Abs(telemetry.PowerWatts):F0}W",
+        TrayIconStyle.Temperature => telemetry.TemperatureCelsius > 0 ? $"{telemetry.TemperatureCelsius:F0}°" : "--",
+        _ => telemetry.Percentage.ToString()
+    };
 
     public void ShowBalloon(string title, string body, ToolTipIcon icon = ToolTipIcon.Info)
     {
         _notifyIcon.ShowBalloonTip(3500, title, body, icon);
     }
 
-    public static Icon CreatePercentageIcon(int percent, GuardStatus status)
+    public static Icon CreatePercentageIcon(int percent, GuardStatus status) =>
+        CreateBadgeIcon(percent.ToString(), status);
+
+    public static Icon CreateBadgeIcon(string label, GuardStatus status)
     {
         var size = SystemInformation.SmallIconSize;
         var w = Math.Max(16, size.Width);
@@ -125,10 +138,9 @@ public sealed class TrayIconController : IDisposable
         using var bgBrush = new SolidBrush(bgColor);
         g.FillEllipse(bgBrush, 1, 1, w - 2, h - 2);
 
-        var fontSize = (percent == 100 ? 0.34f : 0.42f) * h;
+        var fontSize = (label.Length >= 3 ? 0.34f : 0.42f) * h;
         using var font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
         using var textBrush = new SolidBrush(Color.White);
-        var label = percent.ToString();
         var textSize = g.MeasureString(label, font);
         g.DrawString(label, font, textBrush, (w - textSize.Width) / 2f, (h - textSize.Height) / 2f);
 

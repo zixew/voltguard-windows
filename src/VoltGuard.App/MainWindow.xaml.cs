@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     private void OnBatteryCellLimitChanged(int newLimit) => _vm.ApplyLimitPreset(newLimit);
     private void OnCycleThemeClick(object sender, RoutedEventArgs e) => _vm.CycleThemeCommand();
     private void OnTopUpClick(object sender, RoutedEventArgs e) => _vm.ToggleTopUpCommand();
+    private void OnOpenOemAppClick(object sender, RoutedEventArgs e) => _vm.OpenOemPowerAppCommand();
     private void OnRestartAsAdminClick(object sender, RoutedEventArgs e) => _vm.RestartAsAdministrator();
     private void OnToggleGuardClick(object sender, RoutedEventArgs e) => _vm.ToggleLimitCommand();
     private void OnPreset60Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(60);
