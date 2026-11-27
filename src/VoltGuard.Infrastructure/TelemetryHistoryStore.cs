@@ -49,7 +49,7 @@ public sealed class TelemetryHistoryStore
             Timestamp: now,
             Percentage: telemetry.Percentage,
             Wattage: Math.Round(telemetry.PowerWatts, 2),
-            TemperatureCelsius: telemetry.TemperatureCelsius.HasValue ? Math.Round(telemetry.TemperatureCelsius.Value, 1) : null,
+            TemperatureCelsius: telemetry.TemperatureCelsius > 0 ? Math.Round(telemetry.TemperatureCelsius, 1) : null,
             FullChargeCapacityMwh: telemetry.FullChargeCapacityMwh,
             DesignCapacityMwh: telemetry.DesignCapacityMwh));
 

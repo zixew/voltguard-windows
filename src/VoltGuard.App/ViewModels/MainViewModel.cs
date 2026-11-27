@@ -782,7 +782,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             "test_ping",
             _telemetry.Percentage,
             _settings.ChargeLimitPercent,
-            _telemetry.TemperatureCelsius > 0 ? _telemetry.TemperatureCelsius : null,
+            _telemetry.TemperatureCelsius > 0 ? _telemetry.TemperatureCelsius : (double?)null,
             _oemAdapter.DetectSystemModel(),
             bypassCooldown: true);
         WebhookStatusText = msg;
