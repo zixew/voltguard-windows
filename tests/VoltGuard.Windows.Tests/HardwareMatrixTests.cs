@@ -1,3 +1,4 @@
+using System.IO;
 using System.Security.Cryptography;
 using VoltGuard.Domain;
 using VoltGuard.Infrastructure;
