@@ -2,8 +2,10 @@ namespace VoltGuard.Domain;
 
 public enum AppThemeMode
 {
-    ObsidianDark,
-    PaperLight
+    ObsidianSlate,
+    PaperLight,
+    NordicMist,
+    MidnightAmber
 }
 
 public enum AppLanguage
@@ -24,6 +26,8 @@ public sealed record AppSettings(
     bool ShowTrayPercentage,
     bool EnableTrayNotifications,
     AppThemeMode Theme,
+    string AccentHex,
+    double CornerRadius,
     AppLanguage Language,
     List<ScheduleRule> Schedules
 )
@@ -39,7 +43,9 @@ public sealed record AppSettings(
         RestoreOnQuit: true,
         ShowTrayPercentage: true,
         EnableTrayNotifications: true,
-        Theme: AppThemeMode.ObsidianDark,
+        Theme: AppThemeMode.ObsidianSlate,
+        AccentHex: "#10B981",
+        CornerRadius: 12.0,
         Language: AppLanguage.English,
         Schedules:
         [

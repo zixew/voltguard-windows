@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
 using VoltGuard.App.Tray;
 using VoltGuard.App.ViewModels;
@@ -10,9 +12,15 @@ namespace VoltGuard.App;
 
 public partial class App : Application
 {
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    private const int DwmwaUseImmersiveDarkMode = 20;
+
     private Mutex? _singleInstanceMutex;
     private bool _ownsMutex;
     private TrayIconController? _tray;
+    private TrayPopoverWindow? _popover;
     private MainViewModel? _viewModel;
     private MainWindow? _mainWindow;
     private bool _cleanedUp;
@@ -49,13 +57,14 @@ public partial class App : Application
             updateService,
             startupService);
 
-        ApplyTheme(_viewModel.Settings.Theme);
-        _viewModel.ThemeChanged += ApplyTheme;
+        ApplyTheme(_viewModel.Settings);
+        _viewModel.ThemeSettingsChanged += OnThemeSettingsChanged;
         _viewModel.TelemetryUpdated += OnTelemetryUpdated;
         _viewModel.NotificationRequested += OnNotificationRequested;
         _viewModel.UpdateInstallerLaunched += QuitGracefully;
 
         _tray = new TrayIconController();
+        _tray.TrayLeftClicked += OnTrayLeftClicked;
         _tray.OpenDashboardRequested += ShowMainWindow;
         _tray.ToggleLimitRequested += OnTrayToggleLimit;
         _tray.TopUpRequested += OnTrayTopUp;
@@ -63,6 +72,8 @@ public partial class App : Application
         _tray.QuitRequested += QuitGracefully;
 
         _mainWindow = new MainWindow(_viewModel);
+        _mainWindow.SourceInitialized += (_, _) => SyncTitleBarTheme(_mainWindow, _viewModel.Settings.Theme);
+        _popover = new TrayPopoverWindow(_viewModel, ShowMainWindow, QuitGracefully);
 
         if (!e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase))
             _mainWindow.Show();
@@ -73,6 +84,15 @@ public partial class App : Application
         CleanupResources();
         base.OnExit(e);
     }
+
+    private void OnThemeSettingsChanged(AppSettings settings)
+    {
+        ApplyTheme(settings);
+        if (_mainWindow is not null)
+            SyncTitleBarTheme(_mainWindow, settings.Theme);
+    }
+
+    private void OnTrayLeftClicked() => _popover?.ToggleNearTaskbar();
 
     private void OnTelemetryUpdated(BatteryTelemetry telemetry, GuardStatus status)
     {
@@ -103,6 +123,7 @@ public partial class App : Application
         _mainWindow.Show();
         if (_mainWindow.WindowState == WindowState.Minimized)
             _mainWindow.WindowState = WindowState.Normal;
+        SyncTitleBarTheme(_mainWindow, _viewModel?.Settings.Theme ?? AppThemeMode.ObsidianSlate);
         _mainWindow.Activate();
     }
 
@@ -119,7 +140,7 @@ public partial class App : Application
 
         if (_viewModel is not null)
         {
-            _viewModel.ThemeChanged -= ApplyTheme;
+            _viewModel.ThemeSettingsChanged -= OnThemeSettingsChanged;
             _viewModel.TelemetryUpdated -= OnTelemetryUpdated;
             _viewModel.NotificationRequested -= OnNotificationRequested;
             _viewModel.UpdateInstallerLaunched -= QuitGracefully;
@@ -129,6 +150,7 @@ public partial class App : Application
 
         if (_tray is not null)
         {
+            _tray.TrayLeftClicked -= OnTrayLeftClicked;
             _tray.OpenDashboardRequested -= ShowMainWindow;
             _tray.ToggleLimitRequested -= OnTrayToggleLimit;
             _tray.TopUpRequested -= OnTrayTopUp;
@@ -136,6 +158,8 @@ public partial class App : Application
             _tray.QuitRequested -= QuitGracefully;
             _tray.Dispose();
         }
+
+        _popover?.Close();
 
         if (_singleInstanceMutex is not null)
         {
@@ -148,31 +172,49 @@ public partial class App : Application
         }
     }
 
-    public static void ApplyTheme(AppThemeMode mode)
+    public static void SyncTitleBarTheme(Window window, AppThemeMode mode)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            var useDark = mode == AppThemeMode.PaperLight ? 0 : 1;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref useDark, sizeof(int));
+        }
+        catch { }
+    }
+
+    public static void ApplyTheme(AppSettings settings)
     {
         var res = Current.Resources;
-        if (mode == AppThemeMode.PaperLight)
+        var (bg, surface, alt, border, primary, secondary, defaultAccent, warning, danger) = settings.Theme switch
         {
-            SetColor(res, "BgBaseBrush", "#F6F8FA");
-            SetColor(res, "BgSidebarBrush", "#EEF2F6");
-            SetColor(res, "BgCardBrush", "#FFFFFF");
-            SetColor(res, "BgCardAltBrush", "#F1F5F9");
-            SetColor(res, "BorderHairBrush", "#D0D7DE");
-            SetColor(res, "TextPrimaryBrush", "#161B22");
-            SetColor(res, "TextMutedBrush", "#57606A");
-            SetColor(res, "AccentBrush", "#1D74C8");
-        }
-        else
-        {
-            SetColor(res, "BgBaseBrush", "#0F141A");
-            SetColor(res, "BgSidebarBrush", "#131920");
-            SetColor(res, "BgCardBrush", "#161D26");
-            SetColor(res, "BgCardAltBrush", "#1B2430");
-            SetColor(res, "BorderHairBrush", "#26313E");
-            SetColor(res, "TextPrimaryBrush", "#F0F4F8");
-            SetColor(res, "TextMutedBrush", "#93A1B2");
-            SetColor(res, "AccentBrush", "#3898EC");
-        }
+            AppThemeMode.PaperLight => ("#F5F6F8", "#FFFFFF", "#EEF0F4", "#D1D5DB", "#111827", "#4B5563", "#047857", "#B45309", "#B91C1C"),
+            AppThemeMode.NordicMist => ("#161B22", "#212832", "#28303C", "#35404F", "#EEF2F6", "#9AA7B8", "#2DD4BF", "#FBBF24", "#F87171"),
+            AppThemeMode.MidnightAmber => ("#141210", "#211D18", "#29241E", "#3A3229", "#F7F3EE", "#B8ADA0", "#F59E0B", "#FB923C", "#F87171"),
+            _ => ("#12151A", "#1B2028", "#222832", "#2D3542", "#F2F4F8", "#A3ACB9", "#10B981", "#F59E0B", "#EF4444")
+        };
+
+        var accent = IsValidHexColor(settings.AccentHex) ? settings.AccentHex : defaultAccent;
+
+        SetColor(res, "BgBaseBrush", bg);
+        SetColor(res, "BgSidebarBrush", surface);
+        SetColor(res, "BgCardBrush", surface);
+        SetColor(res, "BgCardAltBrush", alt);
+        SetColor(res, "BorderHairBrush", border);
+        SetColor(res, "TextPrimaryBrush", primary);
+        SetColor(res, "TextMutedBrush", secondary);
+        SetColor(res, "AccentBrush", accent);
+        SetColor(res, "WarningBrush", warning);
+        SetColor(res, "DangerBrush", danger);
+        res["CardCornerRadius"] = new CornerRadius(Math.Clamp(settings.CornerRadius, 6, 20));
+    }
+
+    private static bool IsValidHexColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return false;
+        var clean = hex.Trim().TrimStart('#');
+        return clean.Length == 6 && clean.All(Uri.IsHexDigit);
     }
 
     private static void SetColor(ResourceDictionary res, string key, string hex)

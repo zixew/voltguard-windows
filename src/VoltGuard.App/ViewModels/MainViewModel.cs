@@ -40,7 +40,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _disposed;
 
     public event PropertyChangedEventHandler? PropertyChanged;
-    public event Action<AppThemeMode>? ThemeChanged;
+    public event Action<AppSettings>? ThemeSettingsChanged;
     public event Action<BatteryTelemetry, GuardStatus>? TelemetryUpdated;
     public event Action<string, string>? NotificationRequested;
     public event Action? UpdateInstallerLaunched;
@@ -81,7 +81,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _saveDebounceTimer.Tick += OnSaveDebounceTick;
 
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += OnTimerTick;
 
         if (startTimers)
@@ -229,16 +229,50 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public bool IsLightTheme
+    public AppThemeMode SelectedTheme
     {
-        get => _settings.Theme == AppThemeMode.PaperLight;
+        get => _settings.Theme;
         set
         {
-            var mode = value ? AppThemeMode.PaperLight : AppThemeMode.ObsidianDark;
-            if (_settings.Theme == mode) return;
-            _settings = _settings with { Theme = mode };
+            if (_settings.Theme == value) return;
+            var defaultAccent = value switch
+            {
+                AppThemeMode.PaperLight => "#047857",
+                AppThemeMode.NordicMist => "#2DD4BF",
+                AppThemeMode.MidnightAmber => "#F59E0B",
+                _ => "#10B981"
+            };
+            _settings = _settings with { Theme = value, AccentHex = defaultAccent };
             _settingsStore.Save(_settings);
-            ThemeChanged?.Invoke(mode);
+            ThemeSettingsChanged?.Invoke(_settings);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AccentHex));
+        }
+    }
+
+    public string AccentHex
+    {
+        get => _settings.AccentHex;
+        set
+        {
+            if (string.Equals(_settings.AccentHex, value, StringComparison.OrdinalIgnoreCase)) return;
+            _settings = _settings with { AccentHex = value };
+            _settingsStore.Save(_settings);
+            ThemeSettingsChanged?.Invoke(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public double CornerRadius
+    {
+        get => _settings.CornerRadius;
+        set
+        {
+            var clamped = Math.Round(Math.Clamp(value, 6, 20), 0);
+            if (Math.Abs(_settings.CornerRadius - clamped) < 0.1) return;
+            _settings = _settings with { CornerRadius = clamped };
+            _settingsStore.Save(_settings);
+            ThemeSettingsChanged?.Invoke(_settings);
             OnPropertyChanged();
         }
     }
@@ -299,6 +333,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public string BatteryLevelHeadline => _telemetry.HasBattery ? $"{_telemetry.Percentage}%" : "AC Only";
 
+    public string PowerShortLabel => !_telemetry.HasBattery
+        ? "AC"
+        : _telemetry.IsCharging ? "CHG" : (_telemetry.IsAcConnected ? "HOLD" : "BAT");
+
+    public string SidebarWattageLabel => _telemetry.HasBattery
+        ? $"{Math.Abs(_telemetry.PowerWatts):F1} W"
+        : "AC";
+
     public string SidebarStatusText => _telemetry.HasBattery
         ? $"{_telemetry.Percentage}% • {_guardStatus}"
         : $"No Battery • {_guardStatus}";
@@ -315,6 +357,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ? $"{_telemetry.HealthPercentage:F1}% ({_telemetry.FullChargeCapacityMwh} / {_telemetry.DesignCapacityMwh} mWh)"
             : "Battery health telemetry active";
 
+    public string CycleCountText => _telemetry.CycleCount > 0
+        ? $"{_telemetry.CycleCount} cycles"
+        : "Cycle sensor N/A";
+
+    public string VoltageText => _telemetry.VoltageVolts > 0
+        ? $"{_telemetry.VoltageVolts:F2} V"
+        : "Voltage N/A";
+
     public string PowerFlowText => _telemetry.PowerWatts switch
     {
         > 0.1 => $"+{_telemetry.PowerWatts:F1} W Charging",
@@ -325,6 +375,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string TemperatureText => _telemetry.TemperatureCelsius > 0
         ? $"{_telemetry.TemperatureCelsius:F1} °C"
         : "Sensor N/A";
+
+    public void ApplyLimitPreset(int percent)
+    {
+        TopUpActive = false;
+        IsLimitEnabled = true;
+        ChargeLimitPercent = percent;
+    }
 
     public void ToggleLimitCommand() => IsLimitEnabled = !IsLimitEnabled;
     public void ToggleTopUpCommand() => TopUpActive = !TopUpActive;
@@ -345,6 +402,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void SetPowerPlanBalanced() => _powerPlanService.SetPowerPlan(WindowsPowerPlanService.BalancedGuid);
     public void SetPowerPlanSaver() => _powerPlanService.SetPowerPlan(WindowsPowerPlanService.PowerSaverGuid);
+    public void SetPowerPlanHighPerf() => _powerPlanService.SetPowerPlan(WindowsPowerPlanService.HighPerformanceGuid);
 
     public void AddQuickSchedule(string name, int hour, int minute, int targetLimit, bool calibrate)
     {
@@ -400,7 +458,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_latestUpdate is null || !_latestUpdate.IsUpdateAvailable || _isInstallingUpdate) return;
         _isInstallingUpdate = true;
         OnPropertyChanged(nameof(CanInstallUpdate));
-        UpdateStatusText = $"Downloading VoltGuard v{_latestUpdate.LatestVersion}...";
+        UpdateStatusText = $"Downloading VoltGuard v{_latestUpdate.LatestVersion} for silent update...";
 
         var progress = new Progress<double>(pct => UpdateProgress = pct);
         var (success, message) = await _updateService.DownloadAndInstallUpdateAsync(_latestUpdate, progress);
@@ -525,9 +583,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(Telemetry));
         OnPropertyChanged(nameof(GuardStatus));
         OnPropertyChanged(nameof(BatteryLevelHeadline));
+        OnPropertyChanged(nameof(PowerShortLabel));
+        OnPropertyChanged(nameof(SidebarWattageLabel));
         OnPropertyChanged(nameof(SidebarStatusText));
         OnPropertyChanged(nameof(LimitSummaryText));
         OnPropertyChanged(nameof(BatteryHealthText));
+        OnPropertyChanged(nameof(CycleCountText));
+        OnPropertyChanged(nameof(VoltageText));
         OnPropertyChanged(nameof(PowerFlowText));
         OnPropertyChanged(nameof(TemperatureText));
         TelemetryUpdated?.Invoke(_telemetry, _guardStatus);

@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Controls;
 using VoltGuard.App.ViewModels;
 using VoltGuard.Domain;
 
@@ -26,10 +25,24 @@ public partial class MainWindow : Window
 
     private void OnTopUpClick(object sender, RoutedEventArgs e) => _vm.ToggleTopUpCommand();
     private void OnToggleGuardClick(object sender, RoutedEventArgs e) => _vm.ToggleLimitCommand();
+    private void OnPreset60Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(60);
+    private void OnPreset80Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(80);
+    private void OnPreset100Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(100);
     private void OnPowerSaverClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanSaver();
     private void OnBalancedPlanClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanBalanced();
+    private void OnHighPerfPlanClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanHighPerf();
     private void OnStartCalibrationClick(object sender, RoutedEventArgs e) => _vm.StartCalibrationCommand();
     private void OnCancelCalibrationClick(object sender, RoutedEventArgs e) => _vm.CancelCalibrationCommand();
+
+    private void OnThemeObsidianClick(object sender, RoutedEventArgs e) => _vm.SelectedTheme = AppThemeMode.ObsidianSlate;
+    private void OnThemePaperClick(object sender, RoutedEventArgs e) => _vm.SelectedTheme = AppThemeMode.PaperLight;
+    private void OnThemeNordicClick(object sender, RoutedEventArgs e) => _vm.SelectedTheme = AppThemeMode.NordicMist;
+    private void OnThemeAmberClick(object sender, RoutedEventArgs e) => _vm.SelectedTheme = AppThemeMode.MidnightAmber;
+
+    private void OnAccentEmeraldClick(object sender, RoutedEventArgs e) => _vm.AccentHex = "#10B981";
+    private void OnAccentAmberClick(object sender, RoutedEventArgs e) => _vm.AccentHex = "#F59E0B";
+    private void OnAccentSkyClick(object sender, RoutedEventArgs e) => _vm.AccentHex = "#0EA5E9";
+    private void OnAccentRoseClick(object sender, RoutedEventArgs e) => _vm.AccentHex = "#EC4899";
 
     private void OnAddQuickScheduleClick(object sender, RoutedEventArgs e) =>
         _vm.AddQuickSchedule("Weekday Desk", 8, 30, 80, false);

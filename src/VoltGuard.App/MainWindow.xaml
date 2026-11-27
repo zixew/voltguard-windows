@@ -1,8 +1,9 @@
 <Window x:Class="VoltGuard.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="VoltGuard for Windows"
-        Width="980" Height="640" MinWidth="840" MinHeight="560"
+        xmlns:controls="clr-namespace:VoltGuard.App.Controls"
+        Title="VoltGuard"
+        Width="960" Height="640" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
@@ -11,29 +12,52 @@
         FontFamily="Segoe UI">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="236"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Sidebar -->
+        <!-- macOS-style Sidebar Rail -->
         <Border Grid.Column="0" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="0,0,1,0" Padding="14">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="4,4,4,18">
-                    <TextBlock Text="VoltGuard" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                    <TextBlock Text="{Binding SidebarStatusText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                <!-- Brand Header -->
+                <StackPanel DockPanel.Dock="Top" Margin="2,2,2,12">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <controls:BrandLogoView Width="30" Height="30" Margin="0,0,10,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="VoltGuard" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Power Guard Active" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Live Sidebar Telemetry Pill -->
+                    <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7">
+                        <DockPanel>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Margin="0,0,6,0"/>
+                                <TextBlock Text="{Binding BatteryLevelHeadline}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding SidebarWattageLabel}" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                        </DockPanel>
+                    </Border>
                 </StackPanel>
 
+                <!-- Bottom Quick Actions -->
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <Button Content="Top Up to 100%" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" Margin="0,0,0,8"/>
-                    <TextBlock Text="{Binding CurrentVersionLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding CurrentVersionLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
                 </StackPanel>
 
+                <!-- Navigation List -->
                 <ListBox SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0"
                          Foreground="{DynamicResource TextPrimaryBrush}">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
-                            <Setter Property="Padding" Value="12,10"/>
+                            <Setter Property="Padding" Value="10,9"/>
                             <Setter Property="Margin" Value="0,2"/>
                             <Setter Property="Cursor" Value="Hand"/>
                             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -46,12 +70,13 @@
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgCardAltBrush}"/>
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                                             </Trigger>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgCardBrush}"/>
+                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgBaseBrush}"/>
                                             </Trigger>
                                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
@@ -59,13 +84,48 @@
                             </Setter>
                         </Style>
                     </ListBox.ItemContainerStyle>
-                    <ListBoxItem Content="Overview"/>
-                    <ListBoxItem Content="Power &amp; Limits"/>
-                    <ListBoxItem Content="Energy Monitor"/>
-                    <ListBoxItem Content="Calibration &amp; Schedule"/>
-                    <ListBoxItem Content="Appearance"/>
-                    <ListBoxItem Content="System &amp; Guide"/>
-                    <ListBoxItem Content="Software Updates"/>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Overview" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE83F;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Power &amp; Limits" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Energy Monitor" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE823;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Calibration &amp; Schedule" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE790;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Appearance" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="System &amp; Guide" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Software Updates" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </ListBoxItem>
                 </ListBox>
             </DockPanel>
         </Border>
@@ -79,37 +139,81 @@
                 </Style>
             </TabControl.ItemContainerStyle>
 
-            <!-- 0: Overview -->
+            <!-- 0: Overview (macOS parity: LiquidBatteryCell + HealthGaugeRing + Profiles + Windows Power Plans) -->
             <TabItem>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel MaxWidth="1100">
                         <TextBlock Text="Overview" FontSize="24" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock Text="{Binding OemNote}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,18"/>
+                        <TextBlock Text="{Binding OemNote}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
 
-                        <UniformGrid Columns="3" Margin="0,0,0,16">
-                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
-                                <StackPanel>
-                                    <TextBlock Text="Battery Level" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
-                                    <TextBlock Text="{Binding BatteryLevelHeadline}" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,4" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding LimitSummaryText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                        <!-- Hero Card: Liquid Battery Cell + Live Power Flow -->
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <controls:LiquidBatteryCell Grid.Column="0"
+                                                            Percentage="{Binding Telemetry.Percentage}"
+                                                            LimitPercent="{Binding ChargeLimitPercent}"
+                                                            HasBattery="{Binding Telemetry.HasBattery}"
+                                                            StatusText="{Binding PowerShortLabel}"
+                                                            Margin="0,0,20,0"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding GuardStatus}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding LimitSummaryText}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,8" TextWrapping="Wrap"/>
+                                    <WrapPanel>
+                                        <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6">
+                                            <TextBlock Text="{Binding PowerFlowText}" FontSize="12" FontWeight="SemiBold"/>
+                                        </Border>
+                                        <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,8,6">
+                                            <TextBlock Text="{Binding TemperatureText}" FontSize="12" FontWeight="SemiBold"/>
+                                        </Border>
+                                        <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding VoltageText}" FontSize="12" FontWeight="SemiBold"/>
+                                        </Border>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Metrics Grid: Health Gauge Ring + Battery Condition + Windows Power Plans -->
+                        <UniformGrid Columns="3" Margin="0,0,0,14">
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,7,0">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <controls:HealthGaugeRing HealthPercent="{Binding Telemetry.HealthPercentage}" Margin="0,0,12,0"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Battery Health" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <TextBlock Text="{Binding CycleCountText}" FontSize="14" FontWeight="Bold" Margin="0,2"/>
+                                        <TextBlock Text="{Binding BatteryHealthText}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" MaxWidth="130"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
-                            <Border Style="{StaticResource CardBorderStyle}" Margin="5,0">
+
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="4,0">
                                 <StackPanel>
-                                    <TextBlock Text="Power &amp; Thermal" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
-                                    <TextBlock Text="{Binding PowerFlowText}" FontSize="18" FontWeight="SemiBold" Margin="0,6" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding TemperatureText}" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Recommended Profiles" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                                    <WrapPanel>
+                                        <Button Content="Desk 80%" Style="{DynamicResource SecondaryButtonStyle}" Padding="9,5" Margin="0,0,6,6" Click="OnPreset80Click"/>
+                                        <Button Content="Travel 100%" Style="{DynamicResource SecondaryButtonStyle}" Padding="9,5" Margin="0,0,6,6" Click="OnPreset100Click"/>
+                                        <Button Content="Storage 60%" Style="{DynamicResource SecondaryButtonStyle}" Padding="9,5" Margin="0,0,0,6" Click="OnPreset60Click"/>
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
-                            <Border Style="{StaticResource CardBorderStyle}" Margin="10,0,0,0">
+
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="7,0,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Guard State" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
-                                    <TextBlock Text="{Binding GuardStatus}" FontSize="18" FontWeight="SemiBold" Margin="0,6" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding BatteryHealthText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Windows Power Plan" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8"/>
+                                    <WrapPanel>
+                                        <Button Content="Saver" Style="{DynamicResource SecondaryButtonStyle}" Padding="9,5" Margin="0,0,6,6" Click="OnPowerSaverClick"/>
+                                        <Button Content="Balanced" Style="{DynamicResource SecondaryButtonStyle}" Padding="9,5" Margin="0,0,6,6" Click="OnBalancedPlanClick"/>
+                                        <Button Content="High Perf" Style="{DynamicResource SecondaryButtonStyle}" Padding="9,5" Margin="0,0,0,6" Click="OnHighPerfPlanClick"/>
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
 
+                        <!-- Quick Guard Bar -->
                         <Border Style="{StaticResource CardBorderStyle}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -117,12 +221,11 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock Text="Quick Actions" FontSize="16" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Switch Windows power plan or toggle your daily charge cap." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    <TextBlock Text="Daily Charge Guard" FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Pause/resume charge guard or trigger an immediate 100% travel top-up." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                 </StackPanel>
                                 <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                    <Button Content="Power Saver" Style="{DynamicResource SecondaryButtonStyle}" Click="OnPowerSaverClick" Margin="0,4,8,4"/>
-                                    <Button Content="Balanced Plan" Style="{DynamicResource SecondaryButtonStyle}" Click="OnBalancedPlanClick" Margin="0,4,8,4"/>
+                                    <Button Content="Top Up 100%" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" Margin="0,4,8,4"/>
                                     <Button Content="Toggle Guard" Style="{DynamicResource PrimaryButtonStyle}" Click="OnToggleGuardClick" Margin="0,4,0,4"/>
                                 </WrapPanel>
                             </Grid>
@@ -260,14 +363,43 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 4: Appearance -->
+            <!-- 4: Appearance (4 macOS Theme Presets + Accent Swatches + Corner Radius) -->
             <TabItem>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel MaxWidth="1100">
-                        <TextBlock Text="Appearance &amp; Localization" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                        <TextBlock Text="Appearance &amp; Theme Studio" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Theme Presets" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <UniformGrid Columns="4">
+                                    <Button Content="Obsidian Slate" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,6,0" Click="OnThemeObsidianClick"/>
+                                    <Button Content="Paper Light" Style="{DynamicResource SecondaryButtonStyle}" Margin="3,0" Click="OnThemePaperClick"/>
+                                    <Button Content="Nordic Mist" Style="{DynamicResource SecondaryButtonStyle}" Margin="3,0" Click="OnThemeNordicClick"/>
+                                    <Button Content="Midnight Amber" Style="{DynamicResource SecondaryButtonStyle}" Margin="6,0,0,0" Click="OnThemeAmberClick"/>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Accent Color Swatches" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <WrapPanel Margin="0,0,0,14">
+                                    <Button Width="34" Height="34" Background="#10B981" BorderThickness="0" Margin="0,0,10,0" Cursor="Hand" Click="OnAccentEmeraldClick" ToolTip="Emerald"/>
+                                    <Button Width="34" Height="34" Background="#F59E0B" BorderThickness="0" Margin="0,0,10,0" Cursor="Hand" Click="OnAccentAmberClick" ToolTip="Amber"/>
+                                    <Button Width="34" Height="34" Background="#0EA5E9" BorderThickness="0" Margin="0,0,10,0" Cursor="Hand" Click="OnAccentSkyClick" ToolTip="Sky Blue"/>
+                                    <Button Width="34" Height="34" Background="#EC4899" BorderThickness="0" Cursor="Hand" Click="OnAccentRoseClick" ToolTip="Rose"/>
+                                </WrapPanel>
+                                <DockPanel>
+                                    <TextBlock Text="Card Corner Radius" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding CornerRadius, StringFormat={}{0:F0} px}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                </DockPanel>
+                                <Slider Minimum="6" Maximum="20" TickFrequency="2" IsSnapToTickEnabled="True" Value="{Binding CornerRadius, Mode=TwoWay}" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <CheckBox Content="Paper Light Theme (uncheck for Obsidian Dark)" IsChecked="{Binding IsLightTheme, Mode=TwoWay}" Margin="0,0,0,12"/>
                                 <CheckBox Content="Show Live Battery Percentage in System Tray Icon" IsChecked="{Binding ShowTrayPercentage, Mode=TwoWay}" Margin="0,0,0,12"/>
                                 <CheckBox Content="Bahasa Indonesia (changelog &amp; localized labels)" IsChecked="{Binding IsIndonesian, Mode=TwoWay}"/>
                             </StackPanel>
@@ -299,7 +431,7 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 6: Software Updates -->
+            <!-- 6: Software Updates (Silent In-Place Binary Swap) -->
             <TabItem>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel MaxWidth="1100">
@@ -311,7 +443,7 @@
                                 <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding UpdateProgress, Mode=OneWay}" Margin="0,0,0,12"/>
                                 <WrapPanel>
                                     <Button Content="Check for Updates" Style="{DynamicResource SecondaryButtonStyle}" Click="OnCheckUpdatesClick" Margin="0,0,8,0"/>
-                                    <Button Content="Download &amp; Install Update" Style="{DynamicResource PrimaryButtonStyle}" IsEnabled="{Binding CanInstallUpdate}" Click="OnInstallUpdateClick"/>
+                                    <Button Content="Update Silently Now" Style="{DynamicResource PrimaryButtonStyle}" IsEnabled="{Binding CanInstallUpdate}" Click="OnInstallUpdateClick"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>

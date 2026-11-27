@@ -6,12 +6,13 @@ namespace VoltGuard.Domain;
 
 public static class VoltGuardReleaseInfo
 {
-    public const string CurrentVersion = "1.1.0";
-    public const string CurrentBuild = "2";
+    public const string CurrentVersion = "1.2.0";
+    public const string CurrentBuild = "3";
     public const string WebsiteUrl = "https://voltguard-mocha.vercel.app";
     public const string AppcastUrl = "https://voltguard-mocha.vercel.app/appcast-windows.json";
     public const string GitHubLatestReleaseApi = "https://api.github.com/repos/zixew/voltguard-windows/releases/latest";
     public const string DefaultInstallerUrl = "https://github.com/zixew/voltguard-windows/releases/latest/download/VoltGuard-Windows-Setup.exe";
+    public const string DefaultBinaryUrl = "https://github.com/zixew/voltguard-windows/releases/latest/download/VoltGuard.exe";
 }
 
 public sealed record AppcastManifest(
@@ -20,6 +21,8 @@ public sealed record AppcastManifest(
     [property: JsonPropertyName("publishedAt")] string PublishedAt,
     [property: JsonPropertyName("installerURL")] string InstallerUrl,
     [property: JsonPropertyName("sha256")] string? Sha256,
+    [property: JsonPropertyName("binaryURL")] string? BinaryUrl,
+    [property: JsonPropertyName("binarySha256")] string? BinarySha256,
     [property: JsonPropertyName("changesEN")] string[] ChangesEn,
     [property: JsonPropertyName("fixesEN")] string[] FixesEn,
     [property: JsonPropertyName("changesID")] string[] ChangesId,
@@ -90,6 +93,8 @@ public sealed record AppUpdateCheckResult(
     bool IsUpdateAvailable,
     string? InstallerUrl,
     string? ExpectedSha256,
+    string? BinaryUrl,
+    string? BinarySha256,
     string[] ChangesEn,
     string[] FixesEn,
     string[] ChangesId,

@@ -77,7 +77,7 @@ jobs:
           if (-not (Test-Path $exePath)) { throw "Installed VoltGuard.exe missing at $exePath" }
           $fileVer = (Get-Item $exePath).VersionInfo.FileVersion
           Write-Host "Installed VoltGuard.exe FileVersion: $fileVer"
-          if ($fileVer -ne "1.1.0.2") { throw "Unexpected FileVersion: $fileVer" }
+          if ($fileVer -ne "1.2.0.3") { throw "Unexpected FileVersion: $fileVer" }
 
           Start-Sleep -Seconds 3
           $running = Get-Process -Name "VoltGuard" -ErrorAction SilentlyContinue
@@ -94,12 +94,15 @@ jobs:
           if ($uproc.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($uproc.ExitCode)" }
           Write-Host "Silent install & uninstall smoke test passed."
 
-      - name: Generate SHA-256 Checksum
+      - name: Generate SHA-256 Checksums
         shell: pwsh
         run: |
-          $hash = (Get-FileHash "installer\Output\VoltGuard-Windows-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-          $hash | Out-File -FilePath "installer\Output\VoltGuard-Windows-Setup.exe.sha256" -Encoding ascii -NoNewline
-          Write-Host "Setup SHA-256: $hash"
+          $setupHash = (Get-FileHash "installer\Output\VoltGuard-Windows-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $setupHash | Out-File -FilePath "installer\Output\VoltGuard-Windows-Setup.exe.sha256" -Encoding ascii -NoNewline
+          $binHash = (Get-FileHash "publish\win-x64\VoltGuard.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $binHash | Out-File -FilePath "publish\win-x64\VoltGuard.exe.sha256" -Encoding ascii -NoNewline
+          Write-Host "Setup SHA-256: $setupHash"
+          Write-Host "Binary SHA-256: $binHash"
 
       - name: Upload CI Artifacts
         uses: actions/upload-artifact@v4
@@ -109,22 +112,22 @@ jobs:
             installer/Output/VoltGuard-Windows-Setup.exe
             installer/Output/VoltGuard-Windows-Setup.exe.sha256
             publish/win-x64/VoltGuard.exe
+            publish/win-x64/VoltGuard.exe.sha256
 
       - name: Publish GitHub Release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: VoltGuard for Windows v1.1.0
+          tag_name: v1.2.0
+          name: VoltGuard for Windows v1.2.0
           body: |
-            VoltGuard for Windows v1.1.0 (Build 2).
-            - Fixed GDI HICON handle leak in System Tray icon updates
-            - Moved WMI telemetry & process monitoring off UI thread (zero stutter)
-            - Added PerMonitorV2 DPI scaling, frozen theme brushes, and full Dark/Light DataGrid/ComboBox/CheckBox/Slider styling
-            - Hardened multi-OEM detection (Lenovo, ASUS, Dell, HP, MSI, Acer, Surface) & non-battery Desktop/VM handling
-            - Streaming SHA-256 auto-updater with silent Inno Setup relaunch
+            VoltGuard for Windows v1.2.0 (Build 3).
+            - Full macOS UI parity: 4 theme presets (Obsidian Slate, Paper Light, Nordic Mist, Midnight Amber), accent swatches, BrandLogoView, LiquidBatteryCell, HealthGaugeRing, and Recommended Profiles
+            - Taskbar-anchored Tray Quick Popover on left-click + Windows 10/11 Dark/Light DWM Titlebar
+            - True silent in-place binary auto-updater (no installer window opened during updates)
           files: |
             installer/Output/VoltGuard-Windows-Setup.exe
             installer/Output/VoltGuard-Windows-Setup.exe.sha256
             publish/win-x64/VoltGuard.exe
+            publish/win-x64/VoltGuard.exe.sha256
           make_latest: true

@@ -21,6 +21,7 @@ public sealed class TrayIconController : IDisposable
     private int _lastIconPercent = -1;
     private GuardStatus _lastIconStatus = (GuardStatus)(-1);
 
+    public event Action? TrayLeftClicked;
     public event Action? OpenDashboardRequested;
     public event Action? ToggleLimitRequested;
     public event Action? TopUpRequested;
@@ -54,6 +55,11 @@ public sealed class TrayIconController : IDisposable
             Icon = SystemIcons.Shield
         };
 
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+                TrayLeftClicked?.Invoke();
+        };
         _notifyIcon.DoubleClick += (_, _) => OpenDashboardRequested?.Invoke();
     }
 
@@ -111,9 +117,9 @@ public sealed class TrayIconController : IDisposable
 
         var bgColor = status switch
         {
-            GuardStatus.ThermalPaused => Color.FromArgb(248, 81, 73),
-            GuardStatus.LimitReachedPaused => Color.FromArgb(46, 160, 67),
-            _ => Color.FromArgb(56, 152, 236)
+            GuardStatus.ThermalPaused => Color.FromArgb(239, 68, 68),
+            GuardStatus.LimitReachedPaused => Color.FromArgb(16, 185, 129),
+            _ => Color.FromArgb(14, 165, 233)
         };
 
         using var bgBrush = new SolidBrush(bgColor);
@@ -129,7 +135,6 @@ public sealed class TrayIconController : IDisposable
         var hIcon = bmp.GetHicon();
         try
         {
-            // Clone so the managed Icon owns its own copy and native hIcon can be destroyed immediately
             using var temp = Icon.FromHandle(hIcon);
             return (Icon)temp.Clone();
         }

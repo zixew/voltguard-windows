@@ -8,7 +8,7 @@ namespace VoltGuard.Windows.Tests;
 public class ViewModelStabilityTests
 {
     [Fact]
-    public void ApplyTelemetrySnapshot_300Ticks_HandlesBatteryAndNoBatteryCleanly()
+    public void ApplyTelemetrySnapshot_300Ticks_HandlesBatteryThemesAndNoBatteryCleanly()
     {
         using var vm = new MainViewModel(
             new JsonSettingsStore(),
@@ -20,6 +20,12 @@ public class ViewModelStabilityTests
             new StartupRegistryService(),
             startTimers: false);
 
+        foreach (var theme in Enum.GetValues<AppThemeMode>())
+        {
+            vm.SelectedTheme = theme;
+            Assert.Equal(theme, vm.SelectedTheme);
+        }
+
         for (var i = 0; i < 300; i++)
         {
             var snap = i % 2 == 0
@@ -28,6 +34,9 @@ public class ViewModelStabilityTests
 
             vm.ApplyTelemetrySnapshot(snap);
         }
+
+        vm.ApplyLimitPreset(60);
+        Assert.Equal(60, vm.ChargeLimitPercent);
 
         vm.TopUpActive = true;
         vm.ApplyTelemetrySnapshot(BatteryTelemetry.Empty with { Percentage = 85, HasBattery = true, IsAcConnected = true });

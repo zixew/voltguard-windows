@@ -28,7 +28,7 @@ public sealed class WindowsUpdateService
         try
         {
             if (!Directory.Exists(UpdatesDirectory)) return;
-            foreach (var pattern in new[] { "*.exe", "*.tmp" })
+            foreach (var pattern in new[] { "*.exe", "*.tmp", "*.cmd" })
             {
                 foreach (var file in Directory.EnumerateFiles(UpdatesDirectory, pattern))
                 {
@@ -61,8 +61,7 @@ public sealed class WindowsUpdateService
                 VoltGuardReleaseInfo.CurrentBuild,
                 DateTime.UtcNow.ToString("yyyy-MM-dd"),
                 false,
-                null,
-                null,
+                null, null, null, null,
                 [], [], [], [],
                 DateTimeOffset.Now
             );
@@ -78,6 +77,8 @@ public sealed class WindowsUpdateService
             IsUpdateAvailable: isAvailable,
             InstallerUrl: manifest.InstallerUrl,
             ExpectedSha256: manifest.Sha256,
+            BinaryUrl: manifest.BinaryUrl,
+            BinarySha256: manifest.BinarySha256,
             ChangesEn: manifest.ChangesEn,
             FixesEn: manifest.FixesEn,
             ChangesId: manifest.ChangesId,
@@ -91,11 +92,17 @@ public sealed class WindowsUpdateService
         IProgress<double>? progress = null,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(update.InstallerUrl))
-            return (false, "Missing installer download URL.");
+        var targetExe = Environment.ProcessPath;
+        var canSwapInPlace = !string.IsNullOrWhiteSpace(targetExe)
+            && !string.IsNullOrWhiteSpace(update.BinaryUrl)
+            && !string.IsNullOrWhiteSpace(update.BinarySha256)
+            && IsDirectoryWritable(Path.GetDirectoryName(targetExe));
 
-        if (string.IsNullOrWhiteSpace(update.ExpectedSha256))
-            return (false, "Missing SHA-256 digest in update manifest. Update aborted.");
+        if (canSwapInPlace)
+            return await DownloadAndSwapBinarySilentlyAsync(update.BinaryUrl!, update.BinarySha256!, targetExe!, update.LatestVersion, progress, ct);
+
+        if (string.IsNullOrWhiteSpace(update.InstallerUrl) || string.IsNullOrWhiteSpace(update.ExpectedSha256))
+            return (false, "Missing verified update package in manifest.");
 
         Directory.CreateDirectory(UpdatesDirectory);
         var installerPath = Path.Combine(UpdatesDirectory, $"VoltGuard-Windows-Setup-{update.LatestVersion}.exe");
@@ -103,34 +110,9 @@ public sealed class WindowsUpdateService
 
         try
         {
-            using var response = await DownloadHttp.GetAsync(update.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-
-            var totalBytes = response.Content.Headers.ContentLength ?? -1L;
-            await using (var remoteStream = await response.Content.ReadAsStreamAsync(ct))
-            await using (var fileStream = new FileStream(tempPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, useAsync: true))
-            {
-                var buffer = new byte[81920];
-                long totalRead = 0;
-
-                while (true)
-                {
-                    var read = await remoteStream.ReadAsync(buffer, ct);
-                    if (read == 0) break;
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
-                    totalRead += read;
-                    if (totalBytes > 0)
-                        progress?.Report(Math.Clamp((double)totalRead / totalBytes * 100.0, 0, 100));
-                }
-
-                await fileStream.FlushAsync(ct);
-                fileStream.Position = 0;
-                if (!AppcastManifest.VerifySha256Stream(fileStream, update.ExpectedSha256))
-                {
-                    TryDelete(tempPath);
-                    return (false, "Installer SHA-256 verification failed. Update aborted.");
-                }
-            }
+            var verified = await DownloadAndVerifyAsync(update.InstallerUrl, update.ExpectedSha256, tempPath, progress, ct);
+            if (!verified)
+                return (false, "Installer SHA-256 verification failed. Update aborted.");
 
             File.Move(tempPath, installerPath, overwrite: true);
             progress?.Report(100);
@@ -142,12 +124,125 @@ public sealed class WindowsUpdateService
                 UseShellExecute = true
             });
 
-            return (true, $"Launching VoltGuard v{update.LatestVersion} installer...");
+            return (true, $"Applying VoltGuard v{update.LatestVersion} silently...");
         }
         catch (Exception ex)
         {
             TryDelete(tempPath);
             return (false, $"Update failed: {ex.Message}");
+        }
+    }
+
+    private static async Task<(bool Success, string Message)> DownloadAndSwapBinarySilentlyAsync(
+        string binaryUrl,
+        string expectedSha256,
+        string targetExePath,
+        string targetVersion,
+        IProgress<double>? progress,
+        CancellationToken ct)
+    {
+        Directory.CreateDirectory(UpdatesDirectory);
+        var stagedBinary = Path.Combine(UpdatesDirectory, $"VoltGuard-{targetVersion}.exe");
+        var tempPath = stagedBinary + ".tmp";
+        var swapScript = Path.Combine(UpdatesDirectory, $"apply-update-{Environment.ProcessId}.cmd");
+
+        try
+        {
+            var verified = await DownloadAndVerifyAsync(binaryUrl, expectedSha256, tempPath, progress, ct);
+            if (!verified)
+                return (false, "Update binary SHA-256 verification failed. Aborted.");
+
+            File.Move(tempPath, stagedBinary, overwrite: true);
+            progress?.Report(100);
+
+            // Hidden script waits for current PID to exit, replaces VoltGuard.exe in-place, and relaunches silently
+            var pid = Environment.ProcessId;
+            var script = $"""
+            @echo off
+            setlocal
+            :waitloop
+            tasklist /FI "PID eq {pid}" 2>NUL | find /I "{pid}" >NUL
+            if not errorlevel 1 (
+              timeout /t 1 /nobreak >NUL
+              goto waitloop
+            )
+            move /Y "{stagedBinary}" "{targetExePath}" >NUL 2>&1
+            start "" "{targetExePath}"
+            del "%~f0" >NUL 2>&1
+            """;
+            await File.WriteAllTextAsync(swapScript, script, ct);
+
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/c \"{swapScript}\"",
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                UseShellExecute = false
+            });
+
+            return (true, $"Installing VoltGuard v{targetVersion} silently (no installer)...");
+        }
+        catch (Exception ex)
+        {
+            TryDelete(tempPath);
+            TryDelete(stagedBinary);
+            TryDelete(swapScript);
+            return (false, $"Silent update failed: {ex.Message}");
+        }
+    }
+
+    private static async Task<bool> DownloadAndVerifyAsync(
+        string url,
+        string expectedSha256,
+        string destinationTempPath,
+        IProgress<double>? progress,
+        CancellationToken ct)
+    {
+        using var response = await DownloadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+
+        var totalBytes = response.Content.Headers.ContentLength ?? -1L;
+        await using var remoteStream = await response.Content.ReadAsStreamAsync(ct);
+        await using var fileStream = new FileStream(destinationTempPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, useAsync: true);
+
+        var buffer = new byte[81920];
+        long totalRead = 0;
+
+        while (true)
+        {
+            var read = await remoteStream.ReadAsync(buffer, ct);
+            if (read == 0) break;
+            await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
+            totalRead += read;
+            if (totalBytes > 0)
+                progress?.Report(Math.Clamp((double)totalRead / totalBytes * 100.0, 0, 100));
+        }
+
+        await fileStream.FlushAsync(ct);
+        fileStream.Position = 0;
+        if (!AppcastManifest.VerifySha256Stream(fileStream, expectedSha256))
+        {
+            fileStream.Close();
+            TryDelete(destinationTempPath);
+            return false;
+        }
+        return true;
+    }
+
+    private static bool IsDirectoryWritable(string? dirPath)
+    {
+        if (string.IsNullOrWhiteSpace(dirPath) || !Directory.Exists(dirPath)) return false;
+        try
+        {
+            var probe = Path.Combine(dirPath, $".vg-write-probe-{Guid.NewGuid():N}");
+            using (File.Create(probe)) { }
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -168,32 +263,38 @@ public sealed class WindowsUpdateService
             var published = publishedRaw.Length >= 10 ? publishedRaw[..10] : publishedRaw;
 
             var installerUrl = VoltGuardReleaseInfo.DefaultInstallerUrl;
+            var binaryUrl = VoltGuardReleaseInfo.DefaultBinaryUrl;
             string? shaUrl = null;
+            string? binShaUrl = null;
 
             if (root.TryGetProperty("assets", out var assets))
             {
                 foreach (var asset in assets.EnumerateArray())
                 {
                     var name = asset.GetProperty("name").GetString() ?? "";
+                    var dl = asset.GetProperty("browser_download_url").GetString();
                     if (name.Equals("VoltGuard-Windows-Setup.exe", StringComparison.OrdinalIgnoreCase))
-                        installerUrl = asset.GetProperty("browser_download_url").GetString() ?? installerUrl;
+                        installerUrl = dl ?? installerUrl;
                     else if (name.Equals("VoltGuard-Windows-Setup.exe.sha256", StringComparison.OrdinalIgnoreCase))
-                        shaUrl = asset.GetProperty("browser_download_url").GetString();
+                        shaUrl = dl;
+                    else if (name.Equals("VoltGuard.exe", StringComparison.OrdinalIgnoreCase))
+                        binaryUrl = dl ?? binaryUrl;
+                    else if (name.Equals("VoltGuard.exe.sha256", StringComparison.OrdinalIgnoreCase))
+                        binShaUrl = dl;
                 }
             }
 
-            string? sha256 = null;
-            if (!string.IsNullOrWhiteSpace(shaUrl))
-            {
-                try { sha256 = (await MetadataHttp.GetStringAsync(shaUrl, ct)).Trim(); } catch { }
-            }
+            var sha256 = await FetchTrimmedAsync(shaUrl, ct);
+            var binSha256 = await FetchTrimmedAsync(binShaUrl, ct);
 
             return new AppcastManifest(
                 Version: tag,
-                Build: "2",
+                Build: "3",
                 PublishedAt: published,
                 InstallerUrl: installerUrl,
                 Sha256: sha256,
+                BinaryUrl: binaryUrl,
+                BinarySha256: binSha256,
                 ChangesEn: ["Latest GitHub Release available"],
                 FixesEn: [],
                 ChangesId: ["Rilis GitHub terbaru tersedia"],
@@ -204,5 +305,12 @@ public sealed class WindowsUpdateService
         {
             return null;
         }
+    }
+
+    private static async Task<string?> FetchTrimmedAsync(string? url, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+        try { return (await MetadataHttp.GetStringAsync(url, ct)).Trim(); }
+        catch { return null; }
     }
 }
