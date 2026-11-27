@@ -25,6 +25,8 @@ public sealed record AppSettings(
     bool RestoreOnQuit,
     bool ShowTrayPercentage,
     bool EnableTrayNotifications,
+    bool AutoCheckUpdates,
+    bool AutoInstallSilentUpdates,
     AppThemeMode Theme,
     string AccentHex,
     double CornerRadius,
@@ -43,6 +45,8 @@ public sealed record AppSettings(
         RestoreOnQuit: true,
         ShowTrayPercentage: true,
         EnableTrayNotifications: true,
+        AutoCheckUpdates: true,
+        AutoInstallSilentUpdates: true,
         Theme: AppThemeMode.ObsidianSlate,
         AccentHex: "#10B981",
         CornerRadius: 12.0,
@@ -70,13 +74,14 @@ public sealed record AppSettings(
         ]
     );
 
-    public ChargePolicy ToPolicy(bool topUpTo100Active) => new(
+    public ChargePolicy ToPolicy(bool topUpTo100Active, bool manualDischargeActive = false) => new(
         ChargeLimitPercent: ChargeLimitPercent,
         IsLimitEnabled: IsLimitEnabled,
         IsSailingEnabled: IsSailingEnabled,
         SailingHysteresisPercent: SailingHysteresisPercent,
         IsThermalGuardEnabled: IsThermalGuardEnabled,
         MaxTemperatureCelsius: MaxTemperatureCelsius,
-        TopUpTo100Active: topUpTo100Active
+        TopUpTo100Active: topUpTo100Active,
+        ManualDischargeActive: manualDischargeActive
     );
 }

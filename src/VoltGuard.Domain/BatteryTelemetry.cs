@@ -14,6 +14,7 @@ public enum GuardStatus
     SailingHold,
     ThermalPaused,
     TopUpOverride,
+    ManualDischarge,
     CalibrationActive
 }
 

@@ -18,6 +18,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly StartupRegistryService _startupService;
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _saveDebounceTimer;
+    private readonly DispatcherTimer _autoUpdateTimer;
 
     private AppSettings _settings;
     private BatteryTelemetry _telemetry = BatteryTelemetry.Empty;
@@ -28,6 +29,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _oemLimitApplied;
     private string _oemNote = "Detecting power subsystem...";
     private bool _topUpActive;
+    private bool _manualDischargeActive;
     private bool _isSailingHolding;
     private GuardStatus _lastNotifiedStatus = GuardStatus.Monitoring;
     private int _selectedTabIndex;
@@ -86,11 +88,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += OnTimerTick;
 
+        _autoUpdateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(4) };
+        _autoUpdateTimer.Tick += OnAutoUpdateTick;
+
         if (startTimers)
         {
             ApplyLimitToHardware();
             _ = PollHardwareAndProcessesAsync();
             _timer.Start();
+            _autoUpdateTimer.Start();
+            if (_settings.AutoCheckUpdates)
+                _ = RunStartupAutoUpdateCheckAsync();
         }
     }
 
@@ -228,6 +236,49 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _settings = _settings with { EnableTrayNotifications = value };
             _settingsStore.Save(_settings);
             OnPropertyChanged();
+        }
+    }
+
+    public bool AutoCheckUpdates
+    {
+        get => _settings.AutoCheckUpdates;
+        set
+        {
+            _settings = _settings with { AutoCheckUpdates = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool AutoInstallSilentUpdates
+    {
+        get => _settings.AutoInstallSilentUpdates;
+        set
+        {
+            _settings = _settings with { AutoInstallSilentUpdates = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsRunningAsAdmin => OemChargeLimitAdapter.IsRunningAsAdministrator();
+    public string AdminPrivilegeLabel => IsRunningAsAdmin ? "Administrator (OEM hardware ready)" : "Standard User (click to elevate for OEM BIOS/WMI)";
+
+    public bool ManualDischargeActive
+    {
+        get => _manualDischargeActive;
+        set
+        {
+            if (_manualDischargeActive == value) return;
+            _manualDischargeActive = value;
+            if (value) _topUpActive = false;
+            ApplyLimitToHardware();
+            if (value) _powerPlanService.EnforceThermalOrDischargeProtection();
+            else _powerPlanService.ReleaseThermalOrDischargeProtection();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(TopUpActive));
+            OnPropertyChanged(nameof(LimitSummaryText));
+            OnPropertyChanged(nameof(SidebarStatusText));
         }
     }
 
@@ -408,7 +459,35 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public void ToggleLimitCommand() => IsLimitEnabled = !IsLimitEnabled;
-    public void ToggleTopUpCommand() => TopUpActive = !TopUpActive;
+    public void ToggleTopUpCommand()
+    {
+        if (!TopUpActive) _manualDischargeActive = false;
+        TopUpActive = !TopUpActive;
+        OnPropertyChanged(nameof(ManualDischargeActive));
+    }
+
+    public void ToggleDischargeCommand() => ManualDischargeActive = !ManualDischargeActive;
+
+    public bool RestartAsAdministrator()
+    {
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath)) return false;
+            using var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = exePath,
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            UpdateInstallerLaunched?.Invoke();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public void StartCalibrationCommand()
     {
@@ -515,11 +594,35 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _disposed = true;
         _timer.Stop();
         _timer.Tick -= OnTimerTick;
+        _autoUpdateTimer.Stop();
+        _autoUpdateTimer.Tick -= OnAutoUpdateTick;
         _saveDebounceTimer.Stop();
         _saveDebounceTimer.Tick -= OnSaveDebounceTick;
     }
 
     private void OnTimerTick(object? sender, EventArgs e) => _ = PollHardwareAndProcessesAsync();
+    private void OnAutoUpdateTick(object? sender, EventArgs e)
+    {
+        if (_settings.AutoCheckUpdates)
+            _ = CheckAndAutoInstallIfEnabledAsync();
+    }
+
+    private async Task RunStartupAutoUpdateCheckAsync()
+    {
+        await Task.Delay(5000);
+        if (!_disposed && _settings.AutoCheckUpdates)
+            await CheckAndAutoInstallIfEnabledAsync();
+    }
+
+    private async Task CheckAndAutoInstallIfEnabledAsync()
+    {
+        await CheckForUpdatesAsync();
+        if (_latestUpdate?.IsUpdateAvailable == true && _settings.AutoInstallSilentUpdates && !_isInstallingUpdate)
+        {
+            NotificationRequested?.Invoke("VoltGuard Update Available", $"Installing v{_latestUpdate.LatestVersion} silently in background...");
+            await InstallUpdateAsync();
+        }
+    }
 
     private void OnSaveDebounceTick(object? sender, EventArgs e)
     {
@@ -566,7 +669,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public void ApplyTelemetrySnapshot(BatteryTelemetry telemetry)
     {
         _telemetry = telemetry;
-        var policy = _settings.ToPolicy(_topUpActive);
+        var policy = _settings.ToPolicy(_topUpActive, _manualDischargeActive);
 
         if (telemetry.HasBattery)
         {
@@ -606,6 +709,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _guardStatus = policy.EvaluateStatus(_telemetry, _isSailingHolding, _calibration.Stage);
+
+        if (_guardStatus == GuardStatus.ThermalPaused || _guardStatus == GuardStatus.ManualDischarge)
+            _powerPlanService.EnforceThermalOrDischargeProtection();
+        else
+            _powerPlanService.ReleaseThermalOrDischargeProtection();
 
         if (_guardStatus != _lastNotifiedStatus && telemetry.HasBattery)
         {
@@ -661,8 +769,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void ApplyLimitToHardware()
     {
-        var effective = _topUpActive ? 100 : _settings.ChargeLimitPercent;
-        var (mode, applied, note) = _oemAdapter.TryApplyHardwareLimit(effective, _settings.IsLimitEnabled);
+        var effective = _manualDischargeActive ? 50 : (_topUpActive ? 100 : _settings.ChargeLimitPercent);
+        var (mode, applied, note) = _oemAdapter.TryApplyHardwareLimit(effective, _settings.IsLimitEnabled || _manualDischargeActive);
         _controlMode = mode;
         _oemLimitApplied = applied;
         _oemNote = note;

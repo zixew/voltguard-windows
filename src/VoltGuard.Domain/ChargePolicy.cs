@@ -17,7 +17,8 @@ public sealed record ChargePolicy(
     int SailingHysteresisPercent,
     bool IsThermalGuardEnabled,
     double MaxTemperatureCelsius,
-    bool TopUpTo100Active
+    bool TopUpTo100Active,
+    bool ManualDischargeActive = false
 )
 {
     public static ChargePolicy Default { get; } = new(
@@ -27,7 +28,8 @@ public sealed record ChargePolicy(
         SailingHysteresisPercent: 5,
         IsThermalGuardEnabled: true,
         MaxTemperatureCelsius: 38.0,
-        TopUpTo100Active: false
+        TopUpTo100Active: false,
+        ManualDischargeActive: false
     );
 
     public int EffectiveTargetLimit => TopUpTo100Active ? 100 : Math.Clamp(ChargeLimitPercent, 50, 100);
@@ -41,6 +43,9 @@ public sealed record ChargePolicy(
 
         if (calibrationStage is not CalibrationStage.Idle and not CalibrationStage.Completed)
             return GuardStatus.CalibrationActive;
+
+        if (ManualDischargeActive)
+            return GuardStatus.ManualDischarge;
 
         if (!IsLimitEnabled)
             return GuardStatus.Monitoring;

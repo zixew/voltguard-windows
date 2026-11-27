@@ -53,7 +53,10 @@
                             <TextBlock Text="{Binding SelectedThemeLabel, StringFormat=Theme: {0}}" FontSize="11" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Content="Top Up to 100%" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" Margin="0,0,0,8"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,8">
+                        <Button Content="Top Up 100%" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,6" FontSize="11" Margin="0,0,3,0" Click="OnTopUpClick"/>
+                        <Button Content="Discharge" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,6" FontSize="11" Margin="3,0,0,0" Click="OnDischargeClick"/>
+                    </UniformGrid>
                     <TextBlock Text="{Binding CurrentVersionLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
                 </StackPanel>
 
@@ -259,7 +262,8 @@
                                     <TextBlock Text="{Binding ChargeLimitPercent, StringFormat={}{0}%}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
                                 </DockPanel>
                                 <Slider Minimum="50" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding ChargeLimitPercent, Mode=TwoWay}"/>
-                                <CheckBox Content="Enable Charge Limit Guard" IsChecked="{Binding IsLimitEnabled, Mode=TwoWay}" Margin="0,12,0,0"/>
+                                <CheckBox Content="Enable Charge Limit Guard" IsChecked="{Binding IsLimitEnabled, Mode=TwoWay}" Margin="0,12,0,8"/>
+                                <CheckBox Content="Force Discharge Mode (pause AC charging &amp; switch to Power Saver)" IsChecked="{Binding ManualDischargeActive, Mode=TwoWay}"/>
                             </StackPanel>
                         </Border>
 
@@ -518,9 +522,11 @@
                         </Border>
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <TextBlock Text="Hardware Adapter Status" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                <TextBlock Text="Hardware Adapter Status &amp; Privileges" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                 <TextBlock Text="{Binding Telemetry.OemVendor, StringFormat=Detected OEM: {0}}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                <TextBlock Text="{Binding OemNote}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding AdminPrivilegeLabel}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                <TextBlock Text="{Binding OemNote}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                <Button Content="Restart as Administrator (for OEM BIOS/WMI)" Style="{DynamicResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="OnRestartAsAdminClick"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -537,6 +543,8 @@
                                 <TextBlock Text="{Binding CurrentVersionLabel}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding UpdateStatusText}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                 <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding UpdateProgress, Mode=OneWay}" Margin="0,0,0,12"/>
+                                <CheckBox Content="Automatically check for updates in background (startup &amp; every 4 hours)" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" Margin="0,0,0,8"/>
+                                <CheckBox Content="Automatically download and apply updates silently without opening installer" IsChecked="{Binding AutoInstallSilentUpdates, Mode=TwoWay}" Margin="0,0,0,12"/>
                                 <WrapPanel>
                                     <Button Content="Check for Updates" Style="{DynamicResource SecondaryButtonStyle}" Click="OnCheckUpdatesClick" Margin="0,0,8,0"/>
                                     <Button Content="Update Silently Now" Style="{DynamicResource PrimaryButtonStyle}" IsEnabled="{Binding CanInstallUpdate}" Click="OnInstallUpdateClick"/>
