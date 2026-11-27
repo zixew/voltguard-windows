@@ -42,6 +42,7 @@ public sealed class JsonSettingsStore
         var maxTemp = s.MaxTemperatureCelsius is >= 30.0 and <= 50.0 ? s.MaxTemperatureCelsius : 38.0;
 
         var cleanWebhook = string.IsNullOrWhiteSpace(s.WebhookUrl) ? null : s.WebhookUrl.Trim();
+        var cleanChargeOnWebhook = string.IsNullOrWhiteSpace(s.ChargeOnWebhookUrl) ? null : s.ChargeOnWebhookUrl.Trim();
 
         return s with
         {
@@ -51,7 +52,9 @@ public sealed class JsonSettingsStore
             SailingHysteresisPercent = hyst,
             MaxTemperatureCelsius = maxTemp,
             Schedules = s.Schedules ?? AppSettings.Default.Schedules,
-            WebhookUrl = cleanWebhook
+            WebhookUrl = cleanWebhook,
+            ChargeOnWebhookUrl = cleanChargeOnWebhook,
+            ProcessProfiles = s.ProcessProfiles ?? AppSettings.Default.ProcessProfiles
         };
     }
 

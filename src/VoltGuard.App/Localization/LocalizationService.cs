@@ -117,7 +117,15 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["PopoverPowerPlan"] = "Power Plan & Thermal",
         ["PopoverThermalGuard"] = "Thermal Guard",
         ["PopoverToggleGuard"] = "Toggle Guard",
-        ["PopoverQuit"] = "Quit"
+        ["PopoverQuit"] = "Quit",
+
+        ["ChargeOnWebhookLabel"] = "Smart-Plug Resume ON Webhook URL (Sailing Floor)",
+        ["ProcessProfilesTitle"] = "App & Game Auto-Profiles",
+        ["AddProcessProfile"] = "+ Add App Profile",
+        ["InstallElevatedTask"] = "Enable Elevated OEM Bridge (Zero-UAC)",
+        ["OnboardingTitle"] = "Welcome to VoltGuard 2.0",
+        ["OnboardingSubtitle"] = "Choose your default protection profile and language. You can change these anytime.",
+        ["OnboardingFinish"] = "Start Protecting Battery"
     };
 
     private static readonly Dictionary<string, string> Indonesian = new(StringComparer.Ordinal)
@@ -207,6 +215,14 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["PopoverPowerPlan"] = "Paket Daya & Suhu",
         ["PopoverThermalGuard"] = "Thermal Guard",
         ["PopoverToggleGuard"] = "Ubah Penjaga",
-        ["PopoverQuit"] = "Keluar"
+        ["PopoverQuit"] = "Keluar",
+
+        ["ChargeOnWebhookLabel"] = "URL Webhook Nyalakan Smart-Plug (Batas Bawah Sailing)",
+        ["ProcessProfilesTitle"] = "Profil Otomatis Aplikasi & Game",
+        ["AddProcessProfile"] = "+ Tambah Profil App",
+        ["InstallElevatedTask"] = "Aktifkan Jembatan OEM Bebas UAC (Scheduled Task)",
+        ["OnboardingTitle"] = "Selamat Datang di VoltGuard 2.0",
+        ["OnboardingSubtitle"] = "Pilih profil perlindungan awal dan bahasa Anda. Pengaturan ini dapat diubah kapan saja.",
+        ["OnboardingFinish"] = "Mulai Lindungi Baterai"
     };
 }

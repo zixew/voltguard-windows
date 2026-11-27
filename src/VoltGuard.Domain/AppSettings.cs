@@ -47,7 +47,10 @@ public sealed record AppSettings(
     bool EnableSoundAlerts = true,
     string? WebhookUrl = null,
     bool TriggerWebhookOnLimit = false,
-    bool TriggerWebhookOnThermal = false
+    bool TriggerWebhookOnThermal = false,
+    string? ChargeOnWebhookUrl = null,
+    bool HasCompletedOnboarding = false,
+    List<ProcessProfileRule>? ProcessProfiles = null
 )
 {
     public static AppSettings Default { get; } = new(
@@ -95,7 +98,20 @@ public sealed record AppSettings(
         EnableSoundAlerts: true,
         WebhookUrl: null,
         TriggerWebhookOnLimit: false,
-        TriggerWebhookOnThermal: false
+        TriggerWebhookOnThermal: false,
+        ChargeOnWebhookUrl: null,
+        HasCompletedOnboarding: false,
+        ProcessProfiles:
+        [
+            new ProcessProfileRule(
+                Id: Guid.Parse("33333333-3333-3333-3333-333333333333"),
+                ProcessName: "blender",
+                PowerPlanName: "HighPerf",
+                MaxTempCelsius: 36.5,
+                TargetLimitPercent: null,
+                IsEnabled: false
+            )
+        ]
     );
 
     public ChargePolicy ToPolicy(bool topUpTo100Active) => new(

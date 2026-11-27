@@ -100,6 +100,20 @@ public partial class MainWindow : Window
     private void OnHistory24hClick(object sender, RoutedEventArgs e) => _vm.HistoryWindowMode = "24h";
     private void OnHistory7dClick(object sender, RoutedEventArgs e) => _vm.HistoryWindowMode = "7d";
     private void OnJumpToUpdatesClick(object sender, RoutedEventArgs e) => _vm.SelectedTabIndex = 6;
+    private void OnMinimizeWindowClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void OnMaximizeWindowClick(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void OnCloseToTrayClick(object sender, RoutedEventArgs e) => Hide();
+    private void OnInstallElevatedTaskClick(object sender, RoutedEventArgs e) => _vm.InstallElevatedOemTaskCommand();
+    private void OnAddProcessProfileClick(object sender, RoutedEventArgs e) => _vm.AddProcessProfileCommand();
+    private void OnRemoveProcessProfileClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ProcessProfileRule rule })
+            _vm.RemoveProcessProfile(rule);
+    }
+    private void OnOnboardingDesk80Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(80);
+    private void OnOnboardingTravel100Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(100);
+    private void OnOnboardingStorage60Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(60);
 
     private void OnExportCsvClick(object sender, RoutedEventArgs e)
     {

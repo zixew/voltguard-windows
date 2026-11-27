@@ -54,6 +54,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private BatteryReportSummary? _batteryReport;
     private string _batteryReportStatusText = "Click Scan Battery Report to inspect Windows powercfg data.";
     private bool _isScanningReport;
+    private readonly ScheduledTaskService _scheduledTaskService = new();
+    private string _elevatedTaskStatusText = string.Empty;
+    private bool _smartPlugCutOffActive;
+    private string? _activeProcessProfileName;
+    private string _newProfileProcessName = "blender";
+    private string _newProfilePowerPlan = "HighPerf";
+    private string _newProfileMaxTemp = "36.5";
 
     public LocalizationService Loc { get; } = new();
 
@@ -65,6 +72,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public ObservableCollection<EnergyProcessEntry> FilteredProcesses { get; } = [];
     public ObservableCollection<ScheduleRule> Schedules { get; } = [];
+    public ObservableCollection<ProcessProfileRule> ProcessProfiles { get; } = [];
     public ObservableCollection<string> UpdateChangelog { get; } = [];
     public ObservableCollection<double> WattageHistory { get; } = [];
     public ObservableCollection<double> TemperatureHistory { get; } = [];
@@ -103,6 +111,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         foreach (var rule in _settings.Schedules)
             Schedules.Add(rule);
+        foreach (var prof in _settings.ProcessProfiles ?? [])
+            ProcessProfiles.Add(prof);
+        _elevatedTaskStatusText = _scheduledTaskService.IsElevatedTaskInstalled()
+            ? "Elevated OEM Bridge active (Zero-UAC on logon)."
+            : "Standard User mode (click below to install zero-UAC OEM Bridge).";
 
         _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _saveDebounceTimer.Tick += OnSaveDebounceTick;
@@ -543,6 +556,49 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         private set { _isScanningReport = value; OnPropertyChanged(); }
     }
 
+    public bool ShowOnboarding => !_settings.HasCompletedOnboarding;
+
+    public string ChargeOnWebhookUrl
+    {
+        get => _settings.ChargeOnWebhookUrl ?? string.Empty;
+        set
+        {
+            var clean = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (_settings.ChargeOnWebhookUrl == clean) return;
+            _settings = _settings with { ChargeOnWebhookUrl = clean };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
+    public string ElevatedTaskStatusText
+    {
+        get => _elevatedTaskStatusText;
+        private set { _elevatedTaskStatusText = value; OnPropertyChanged(); }
+    }
+
+    public string NewProfileProcessName
+    {
+        get => _newProfileProcessName;
+        set { _newProfileProcessName = value; OnPropertyChanged(); }
+    }
+
+    public string NewProfilePowerPlan
+    {
+        get => _newProfilePowerPlan;
+        set { _newProfilePowerPlan = value; OnPropertyChanged(); }
+    }
+
+    public string NewProfileMaxTemp
+    {
+        get => _newProfileMaxTemp;
+        set { _newProfileMaxTemp = value; OnPropertyChanged(); }
+    }
+
+    public string ActiveProcessProfileLabel => string.IsNullOrWhiteSpace(_activeProcessProfileName)
+        ? "No active app override"
+        : $"Active App Profile: {_activeProcessProfileName}";
+
     public bool TopUpActive
     {
         get => _topUpActive;
@@ -804,6 +860,43 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public string ExportTelemetryCsv(string destinationPath) => _historyStore.ExportCsv(destinationPath);
 
+    public void CompleteOnboardingCommand(int presetLimit)
+    {
+        ApplyLimitPreset(presetLimit);
+        _settings = _settings with { HasCompletedOnboarding = true };
+        _settingsStore.Save(_settings);
+        OnPropertyChanged(nameof(ShowOnboarding));
+    }
+
+    public void InstallElevatedOemTaskCommand()
+    {
+        var (_, msg) = _scheduledTaskService.InstallElevatedTask();
+        ElevatedTaskStatusText = msg;
+    }
+
+    public void AddProcessProfileCommand()
+    {
+        var proc = string.IsNullOrWhiteSpace(_newProfileProcessName) ? "blender" : _newProfileProcessName.Trim();
+        _ = double.TryParse(_newProfileMaxTemp, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var temp);
+        if (temp is < 30 or > 50) temp = 37.0;
+
+        var rule = new ProcessProfileRule(Guid.NewGuid(), proc, _newProfilePowerPlan, temp, null, true);
+        ProcessProfiles.Add(rule);
+        PersistProcessProfiles();
+    }
+
+    public void RemoveProcessProfile(ProcessProfileRule rule)
+    {
+        if (ProcessProfiles.Remove(rule))
+            PersistProcessProfiles();
+    }
+
+    private void PersistProcessProfiles()
+    {
+        _settings = _settings with { ProcessProfiles = ProcessProfiles.ToList() };
+        _settingsStore.Save(_settings);
+    }
+
     private void RefreshSparklineFromHistory()
     {
         if (_historyWindowMode == "Live") return;
@@ -933,6 +1026,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _allProcesses = processes;
             ApplyProcessFilter();
             EvaluateSchedules();
+            EvaluateProcessProfiles(processes);
         }
         finally
         {
@@ -1011,9 +1105,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 if (_settings.EnableSoundAlerts)
                     try { SystemSounds.Asterisk.Play(); } catch { }
                 if (_settings.TriggerWebhookOnLimit && !string.IsNullOrWhiteSpace(_settings.WebhookUrl))
+                {
+                    _smartPlugCutOffActive = true;
                     _ = _webhookService.SendAsync(_settings.WebhookUrl, "charge_limit_reached", _telemetry.Percentage, _settings.ChargeLimitPercent, _telemetry.TemperatureCelsius, _oemAdapter.DetectSystemModel());
+                }
             }
             _lastNotifiedStatus = _guardStatus;
+        }
+
+        // 2-Way True Sailing for Smart Plugs: resume AC power when battery drains to SailingFloorPercent
+        if (_smartPlugCutOffActive && telemetry.HasBattery &&
+            telemetry.Percentage <= policy.SailingFloorPercent &&
+            !string.IsNullOrWhiteSpace(_settings.ChargeOnWebhookUrl))
+        {
+            _smartPlugCutOffActive = false;
+            _ = _webhookService.SendAsync(_settings.ChargeOnWebhookUrl, "sailing_floor_resume_charge", _telemetry.Percentage, _settings.ChargeLimitPercent, _telemetry.TemperatureCelsius, _oemAdapter.DetectSystemModel());
         }
 
         OnPropertyChanged(nameof(Telemetry));
@@ -1053,6 +1159,28 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             StartCalibrationCommand();
         else if (due.TargetLimitPercent != _settings.ChargeLimitPercent)
             ChargeLimitPercent = due.TargetLimitPercent;
+    }
+
+    private void EvaluateProcessProfiles(IReadOnlyList<EnergyProcessEntry> processes)
+    {
+        var match = ProcessProfileRule.FindMatchingRule(ProcessProfiles, processes.Select(p => p.Name));
+        if (match is not null)
+        {
+            if (_activeProcessProfileName != match.ProcessName)
+            {
+                _activeProcessProfileName = match.ProcessName;
+                if (match.PowerPlanName == "Saver") SetPowerPlanSaver();
+                else if (match.PowerPlanName == "HighPerf") SetPowerPlanHighPerf();
+                else SetPowerPlanBalanced();
+                OnPropertyChanged(nameof(ActiveProcessProfileLabel));
+            }
+        }
+        else if (_activeProcessProfileName is not null)
+        {
+            _activeProcessProfileName = null;
+            _powerPlanService.RestoreInitialPlan();
+            OnPropertyChanged(nameof(ActiveProcessProfileLabel));
+        }
     }
 
     private void SaveAndApplyPolicy()

@@ -10,14 +10,41 @@
         Background="{DynamicResource BgBaseBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="36" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="12"/>
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Window.Resources>
     <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="236"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Fluent 2 Borderless Custom Titlebar -->
+        <Border Grid.Row="0" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="0,0,0,1" Padding="12,0">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <controls:BrandLogoView Width="18" Height="18" Margin="0,0,8,0"/>
+                    <TextBlock Text="VoltGuard 2.0" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                    <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SidebarStatusText}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </Border>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Content="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="38" Height="36" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand" Click="OnMinimizeWindowClick"/>
+                    <Button Content="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="38" Height="36" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand" Click="OnMaximizeWindowClick"/>
+                    <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" Width="40" Height="36" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" Cursor="Hand" Click="OnCloseToTrayClick" ToolTip="Hide to Tray"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="236"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
         <!-- macOS-style Sidebar Rail -->
         <Border Grid.Column="0" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="0,0,1,0" Padding="14">
@@ -228,13 +255,13 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Live Sparkline Trends -->
+                        <!-- Live Interactive Overlay Charts -->
                         <UniformGrid Columns="2" Margin="0,0,0,14">
                             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,7,0">
-                                <controls:TelemetrySparkline Title="{Binding Loc[TrendPower]}" UnitSuffix="W" Samples="{Binding WattageHistory}"/>
+                                <controls:InteractiveTelemetryChart Title="{Binding Loc[TrendPower]}" UnitSuffix="W" Samples="{Binding WattageHistory}"/>
                             </Border>
                             <Border Style="{StaticResource CardBorderStyle}" Margin="7,0,0,0">
-                                <controls:TelemetrySparkline Title="{Binding Loc[TrendThermal]}" UnitSuffix="°C" Samples="{Binding TemperatureHistory}"/>
+                                <controls:InteractiveTelemetryChart Title="{Binding Loc[TrendThermal]}" UnitSuffix="°C" Samples="{Binding TemperatureHistory}"/>
                             </Border>
                         </UniformGrid>
 
@@ -332,10 +359,12 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[WebhookSectionTitle]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding Loc[WebhookHint]}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                                <DockPanel Margin="0,0,0,10">
+                                <DockPanel Margin="0,0,0,8">
                                     <Button Content="{Binding Loc[TestWebhook]}" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="OnTestWebhookClick"/>
-                                    <TextBox Text="{Binding WebhookUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="http://homeassistant.local:8123/api/webhook/voltguard"/>
+                                    <TextBox Text="{Binding WebhookUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="http://homeassistant.local:8123/api/webhook/voltguard_off"/>
                                 </DockPanel>
+                                <TextBlock Text="{Binding Loc[ChargeOnWebhookLabel]}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding ChargeOnWebhookUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" ToolTip="http://homeassistant.local:8123/api/webhook/voltguard_on"/>
                                 <CheckBox Content="{Binding Loc[WebhookOnLimit]}" IsChecked="{Binding TriggerWebhookOnLimit, Mode=TwoWay}" Margin="0,0,0,6"/>
                                 <CheckBox Content="{Binding Loc[WebhookOnThermal]}" IsChecked="{Binding TriggerWebhookOnThermal, Mode=TwoWay}" Margin="0,0,0,8"/>
                                 <TextBlock Text="{Binding WebhookStatusText}" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
@@ -443,6 +472,40 @@
                                         <ComboBoxItem Content="100%"/>
                                     </ComboBox>
                                     <Button Content="{Binding Loc[AddScheduleRule]}" Style="{DynamicResource PrimaryButtonStyle}" Click="OnAddQuickScheduleClick" Margin="0,0,0,6"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding Loc[ProcessProfilesTitle]}" FontSize="16" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding ActiveProcessProfileLabel}" FontSize="11" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding ProcessProfiles}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                                                <DockPanel>
+                                                    <Button Content="{Binding DataContext.Loc[Remove], RelativeSource={RelativeSource AncestorType=Window}}" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}" Click="OnRemoveProcessProfileClick"/>
+                                                    <StackPanel Margin="0,0,10,0">
+                                                        <TextBlock Text="{Binding ProcessName}" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding PowerPlanName, StringFormat=Plan: {0}}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <TextBox Text="{Binding NewProfileProcessName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="160" Margin="0,0,8,6"/>
+                                    <ComboBox SelectedValue="{Binding NewProfilePowerPlan, Mode=TwoWay}" SelectedValuePath="Content" Width="115" Margin="0,0,8,6">
+                                        <ComboBoxItem Content="Saver"/>
+                                        <ComboBoxItem Content="Balanced"/>
+                                        <ComboBoxItem Content="HighPerf"/>
+                                    </ComboBox>
+                                    <TextBox Text="{Binding NewProfileMaxTemp, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="75" Margin="0,0,8,6" ToolTip="Max °C"/>
+                                    <Button Content="{Binding Loc[AddProcessProfile]}" Style="{DynamicResource PrimaryButtonStyle}" Click="OnAddProcessProfileClick" Margin="0,0,0,6"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -607,10 +670,12 @@
                                 <TextBlock Text="{Binding Loc[OemAdapterSection]}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                 <TextBlock Text="{Binding Telemetry.OemVendor, StringFormat=Detected OEM: {0}}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                                 <TextBlock Text="{Binding AdminPrivilegeLabel}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                <TextBlock Text="{Binding OemNote}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                <TextBlock Text="{Binding OemNote}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <TextBlock Text="{Binding ElevatedTaskStatusText}" FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                 <WrapPanel>
                                     <Button Content="{Binding RecommendedOemAppLabel}" Style="{DynamicResource PrimaryButtonStyle}" Margin="0,0,8,4" Click="OnOpenOemAppClick"/>
-                                    <Button Content="{Binding Loc[RestartAdmin]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,0,4" Click="OnRestartAsAdminClick"/>
+                                    <Button Content="{Binding Loc[RestartAdmin]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnRestartAsAdminClick"/>
+                                    <Button Content="{Binding Loc[InstallElevatedTask]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,0,4" Click="OnInstallElevatedTaskClick"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -683,5 +748,25 @@
                 </ScrollViewer>
             </TabItem>
         </TabControl>
+        </Grid>
+
+        <!-- First-Run Onboarding Overlay (v2.0) -->
+        <Border Grid.Row="1" Background="#CC0B0E14" Visibility="{Binding ShowOnboarding, Converter={StaticResource BoolToVis}}">
+            <Border Style="{StaticResource CardBorderStyle}" MaxWidth="520" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <controls:BrandLogoView Width="32" Height="32" Margin="0,0,10,0"/>
+                        <TextBlock Text="{Binding Loc[OnboardingTitle]}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Loc[OnboardingSubtitle]}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                    <CheckBox Content="{Binding Loc[IndonesianToggle]}" IsChecked="{Binding IsIndonesian, Mode=TwoWay}" Margin="0,0,0,14"/>
+                    <UniformGrid Columns="3">
+                        <Button Content="{Binding Loc[ProfileDesk]}" Style="{DynamicResource PrimaryButtonStyle}" Margin="0,0,6,0" Click="OnOnboardingDesk80Click"/>
+                        <Button Content="{Binding Loc[ProfileTravel]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="3,0" Click="OnOnboardingTravel100Click"/>
+                        <Button Content="{Binding Loc[ProfileStorage]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="6,0,0,0" Click="OnOnboardingStorage60Click"/>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
 </Window>

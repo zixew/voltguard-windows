@@ -159,4 +159,21 @@ public class HardwareMatrixTests
         Assert.Single(summary.RecentSessions);
         Assert.Equal("AC", summary.RecentSessions[0].Source);
     }
+
+    [Fact]
+    public void ProcessProfileRule_MatchesRunningExecutableIgnoringExtension()
+    {
+        var rules = new[]
+        {
+            new ProcessProfileRule(Guid.NewGuid(), "blender.exe", "HighPerf", 36.5, null, true),
+            new ProcessProfileRule(Guid.NewGuid(), "notepad", "Saver", 38.0, null, false)
+        };
+
+        var matched = ProcessProfileRule.FindMatchingRule(rules, ["chrome", "Blender"]);
+        Assert.NotNull(matched);
+        Assert.Equal("HighPerf", matched!.PowerPlanName);
+
+        var none = ProcessProfileRule.FindMatchingRule(rules, ["notepad"]);
+        Assert.Null(none);
+    }
 }

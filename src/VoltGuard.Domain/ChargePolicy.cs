@@ -10,6 +10,34 @@ public sealed record ScheduleRule(
     bool IsEnabled = true
 );
 
+public sealed record ProcessProfileRule(
+    Guid Id,
+    string ProcessName,
+    string PowerPlanName,
+    double MaxTempCelsius,
+    int? TargetLimitPercent = null,
+    bool IsEnabled = true
+)
+{
+    public static ProcessProfileRule? FindMatchingRule(
+        IEnumerable<ProcessProfileRule> rules,
+        IEnumerable<string> runningProcessNames)
+    {
+        var running = new HashSet<string>(
+            runningProcessNames.Select(n => Path.GetFileNameWithoutExtension(n).Trim()),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var rule in rules)
+        {
+            if (!rule.IsEnabled || string.IsNullOrWhiteSpace(rule.ProcessName)) continue;
+            var target = Path.GetFileNameWithoutExtension(rule.ProcessName).Trim();
+            if (running.Contains(target))
+                return rule;
+        }
+        return null;
+    }
+}
+
 public sealed record ChargePolicy(
     int ChargeLimitPercent,
     bool IsLimitEnabled,
