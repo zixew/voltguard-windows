@@ -45,7 +45,6 @@ public partial class TrayPopoverWindow : Window
     private void OnPreset80Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(80);
     private void OnPreset100Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(100);
     private void OnTopUpClick(object sender, RoutedEventArgs e) => _vm.ToggleTopUpCommand();
-    private void OnDischargeClick(object sender, RoutedEventArgs e) => _vm.ToggleDischargeCommand();
     private void OnToggleGuardClick(object sender, RoutedEventArgs e) => _vm.ToggleLimitCommand();
 
     private void OnQuitClick(object sender, RoutedEventArgs e)

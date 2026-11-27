@@ -27,9 +27,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private AppUpdateCheckResult? _latestUpdate;
     private ChargeControlMode _controlMode = ChargeControlMode.UniversalPowerGuard;
     private bool _oemLimitApplied;
+    private HardwareCapabilities _capabilities = HardwareCapabilities.UniversalDefault;
     private string _oemNote = "Detecting power subsystem...";
     private bool _topUpActive;
-    private bool _manualDischargeActive;
     private bool _isSailingHolding;
     private GuardStatus _lastNotifiedStatus = GuardStatus.Monitoring;
     private int _selectedTabIndex;
@@ -262,25 +262,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool IsRunningAsAdmin => OemChargeLimitAdapter.IsRunningAsAdministrator();
+    public bool SupportsHardwareChargeLimit => _capabilities.SupportsHardwareChargeLimit;
+    public string SailingCapabilityNote => SupportsHardwareChargeLimit
+        ? "Hardware EC limit active: pauses charging until battery drops below hysteresis floor."
+        : "Disabled on this laptop: firmware/WMI does not expose writable charge-cut control. Use your OEM app (e.g. Acer Care Center / Sense) for 80% EC cutoff.";
     public string AdminPrivilegeLabel => IsRunningAsAdmin ? "Administrator (OEM hardware ready)" : "Standard User (click to elevate for OEM BIOS/WMI)";
-
-    public bool ManualDischargeActive
-    {
-        get => _manualDischargeActive;
-        set
-        {
-            if (_manualDischargeActive == value) return;
-            _manualDischargeActive = value;
-            if (value) _topUpActive = false;
-            ApplyLimitToHardware();
-            if (value) _powerPlanService.EnforceThermalOrDischargeProtection();
-            else _powerPlanService.ReleaseThermalOrDischargeProtection();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(TopUpActive));
-            OnPropertyChanged(nameof(LimitSummaryText));
-            OnPropertyChanged(nameof(SidebarStatusText));
-        }
-    }
 
     public AppThemeMode SelectedTheme
     {
@@ -459,14 +445,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public void ToggleLimitCommand() => IsLimitEnabled = !IsLimitEnabled;
-    public void ToggleTopUpCommand()
-    {
-        if (!TopUpActive) _manualDischargeActive = false;
-        TopUpActive = !TopUpActive;
-        OnPropertyChanged(nameof(ManualDischargeActive));
-    }
-
-    public void ToggleDischargeCommand() => ManualDischargeActive = !ManualDischargeActive;
+    public void ToggleTopUpCommand() => TopUpActive = !TopUpActive;
 
     public bool RestartAsAdministrator()
     {
@@ -669,7 +648,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public void ApplyTelemetrySnapshot(BatteryTelemetry telemetry)
     {
         _telemetry = telemetry;
-        var policy = _settings.ToPolicy(_topUpActive, _manualDischargeActive);
+        var policy = _settings.ToPolicy(_topUpActive);
 
         if (telemetry.HasBattery)
         {
@@ -708,9 +687,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
-        _guardStatus = policy.EvaluateStatus(_telemetry, _isSailingHolding, _calibration.Stage);
+        _guardStatus = policy.EvaluateStatus(_telemetry, _isSailingHolding, _calibration.Stage, _capabilities.SupportsHardwareChargeLimit);
 
-        if (_guardStatus == GuardStatus.ThermalPaused || _guardStatus == GuardStatus.ManualDischarge)
+        if (_guardStatus == GuardStatus.ThermalPaused)
             _powerPlanService.EnforceThermalOrDischargeProtection();
         else
             _powerPlanService.ReleaseThermalOrDischargeProtection();
@@ -769,12 +748,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void ApplyLimitToHardware()
     {
-        var effective = _manualDischargeActive ? 50 : (_topUpActive ? 100 : _settings.ChargeLimitPercent);
-        var (mode, applied, note) = _oemAdapter.TryApplyHardwareLimit(effective, _settings.IsLimitEnabled || _manualDischargeActive);
+        var effective = _topUpActive ? 100 : _settings.ChargeLimitPercent;
+        var (mode, applied, caps) = _oemAdapter.TryApplyHardwareLimit(effective, _settings.IsLimitEnabled);
         _controlMode = mode;
         _oemLimitApplied = applied;
-        _oemNote = note;
+        _capabilities = caps;
+        _oemNote = caps.GuidanceMessage;
         OnPropertyChanged(nameof(OemNote));
+        OnPropertyChanged(nameof(SupportsHardwareChargeLimit));
+        OnPropertyChanged(nameof(SailingCapabilityNote));
     }
 
     private void RefreshChangelogList()

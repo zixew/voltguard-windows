@@ -74,14 +74,13 @@ public sealed record AppSettings(
         ]
     );
 
-    public ChargePolicy ToPolicy(bool topUpTo100Active, bool manualDischargeActive = false) => new(
+    public ChargePolicy ToPolicy(bool topUpTo100Active) => new(
         ChargeLimitPercent: ChargeLimitPercent,
         IsLimitEnabled: IsLimitEnabled,
         IsSailingEnabled: IsSailingEnabled,
         SailingHysteresisPercent: SailingHysteresisPercent,
         IsThermalGuardEnabled: IsThermalGuardEnabled,
         MaxTemperatureCelsius: MaxTemperatureCelsius,
-        TopUpTo100Active: topUpTo100Active,
-        ManualDischargeActive: manualDischargeActive
+        TopUpTo100Active: topUpTo100Active
     );
 }

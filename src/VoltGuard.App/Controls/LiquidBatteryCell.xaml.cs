@@ -106,7 +106,7 @@ public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
             return;
         }
 
-        _waveTimer.Interval = IsActiveFlow ? TimeSpan.FromMilliseconds(33) : TimeSpan.FromMilliseconds(66);
+        _waveTimer.Interval = TimeSpan.FromMilliseconds(33);
         if (!_waveTimer.IsEnabled)
             _waveTimer.Start();
     }
@@ -115,8 +115,8 @@ public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
     {
         var target = (HasBattery ? Math.Clamp(Percentage, 0, 100) : 100) / 100.0;
         _animatedFillFraction += (target - _animatedFillFraction) * 0.16;
-        _phase = (_phase + (IsActiveFlow ? 0.22 : 0.09)) % (Math.PI * 2);
-        _bubbleOffset = (_bubbleOffset + (IsActiveFlow ? 1.8 : 0.6)) % CellHeight;
+        _phase = (_phase + (IsActiveFlow ? 0.24 : 0.12)) % (Math.PI * 2);
+        _bubbleOffset = (_bubbleOffset + (IsActiveFlow ? 1.8 : 0.85)) % CellHeight;
         RenderWaveFrame();
     }
 
@@ -135,19 +135,19 @@ public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
 
     private void RenderWaveFrame()
     {
-        var baseTopY = CellHeight * (1.0 - Math.Clamp(_animatedFillFraction, 0.02, 1.0));
-        var amp = IsActiveFlow ? 3.4 : 1.5;
+        var baseTopY = CellHeight * (1.0 - Math.Clamp(_animatedFillFraction, 0.04, 0.96));
+        var amp = IsActiveFlow ? 4.4 : 3.2;
 
         FrontWavePath.Data = BuildWaveGeometry(baseTopY, amp, _phase);
-        BackWavePath.Data = BuildWaveGeometry(baseTopY - 1.5, amp * 0.85, _phase + 1.8);
+        BackWavePath.Data = BuildWaveGeometry(baseTopY - 1.8, amp * 0.85, _phase + 1.8);
 
-        if (IsActiveFlow && HasBattery)
+        if (HasBattery)
         {
             Bubble1.Visibility = Visibility.Visible;
             Bubble2.Visibility = Visibility.Visible;
             Bubble3.Visibility = Visibility.Visible;
 
-            var range = Math.Max(12.0, CellHeight - baseTopY);
+            var range = Math.Max(16.0, CellHeight - baseTopY);
             Canvas.SetLeft(Bubble1, 18 + Math.Sin(_phase) * 4);
             Canvas.SetTop(Bubble1, CellHeight - ((_bubbleOffset * 1.1) % range) - 4);
             Canvas.SetLeft(Bubble2, 46 + Math.Cos(_phase * 1.3) * 5);

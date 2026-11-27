@@ -17,8 +17,7 @@ public sealed record ChargePolicy(
     int SailingHysteresisPercent,
     bool IsThermalGuardEnabled,
     double MaxTemperatureCelsius,
-    bool TopUpTo100Active,
-    bool ManualDischargeActive = false
+    bool TopUpTo100Active
 )
 {
     public static ChargePolicy Default { get; } = new(
@@ -28,24 +27,24 @@ public sealed record ChargePolicy(
         SailingHysteresisPercent: 5,
         IsThermalGuardEnabled: true,
         MaxTemperatureCelsius: 38.0,
-        TopUpTo100Active: false,
-        ManualDischargeActive: false
+        TopUpTo100Active: false
     );
 
     public int EffectiveTargetLimit => TopUpTo100Active ? 100 : Math.Clamp(ChargeLimitPercent, 50, 100);
 
     public int SailingFloorPercent => Math.Max(40, EffectiveTargetLimit - Math.Clamp(SailingHysteresisPercent, 2, 15));
 
-    public GuardStatus EvaluateStatus(BatteryTelemetry telemetry, bool isSailingHolding, CalibrationStage calibrationStage)
+    public GuardStatus EvaluateStatus(
+        BatteryTelemetry telemetry,
+        bool isSailingHolding,
+        CalibrationStage calibrationStage,
+        bool supportsHardwareChargeLimit = true)
     {
         if (!telemetry.HasBattery)
             return GuardStatus.Monitoring;
 
         if (calibrationStage is not CalibrationStage.Idle and not CalibrationStage.Completed)
             return GuardStatus.CalibrationActive;
-
-        if (ManualDischargeActive)
-            return GuardStatus.ManualDischarge;
 
         if (!IsLimitEnabled)
             return GuardStatus.Monitoring;
@@ -62,7 +61,7 @@ public sealed record ChargePolicy(
         if (telemetry.Percentage >= EffectiveTargetLimit)
             return GuardStatus.LimitReachedPaused;
 
-        if (IsSailingEnabled && isSailingHolding && telemetry.Percentage > SailingFloorPercent)
+        if (supportsHardwareChargeLimit && IsSailingEnabled && isSailingHolding && telemetry.Percentage > SailingFloorPercent)
             return GuardStatus.SailingHold;
 
         return GuardStatus.ChargingAllowed;

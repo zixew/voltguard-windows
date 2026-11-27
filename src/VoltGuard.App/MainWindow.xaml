@@ -53,10 +53,7 @@
                             <TextBlock Text="{Binding SelectedThemeLabel, StringFormat=Theme: {0}}" FontSize="11" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <UniformGrid Columns="2" Margin="0,0,0,8">
-                        <Button Content="Top Up 100%" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,6" FontSize="11" Margin="0,0,3,0" Click="OnTopUpClick"/>
-                        <Button Content="Discharge" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,6" FontSize="11" Margin="3,0,0,0" Click="OnDischargeClick"/>
-                    </UniformGrid>
+                    <Button Content="Top Up to 100%" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" Margin="0,0,0,8"/>
                     <TextBlock Text="{Binding CurrentVersionLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
                 </StackPanel>
 
@@ -262,14 +259,14 @@
                                     <TextBlock Text="{Binding ChargeLimitPercent, StringFormat={}{0}%}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
                                 </DockPanel>
                                 <Slider Minimum="50" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding ChargeLimitPercent, Mode=TwoWay}"/>
-                                <CheckBox Content="Enable Charge Limit Guard" IsChecked="{Binding IsLimitEnabled, Mode=TwoWay}" Margin="0,12,0,8"/>
-                                <CheckBox Content="Force Discharge Mode (pause AC charging &amp; switch to Power Saver)" IsChecked="{Binding ManualDischargeActive, Mode=TwoWay}"/>
+                                <CheckBox Content="Enable Charge Limit Guard &amp; Unplug Alerts" IsChecked="{Binding IsLimitEnabled, Mode=TwoWay}" Margin="0,12,0,0"/>
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14" IsEnabled="{Binding SupportsHardwareChargeLimit}">
                             <StackPanel>
-                                <CheckBox Content="Sailing Mode (prevent constant micro-charging near limit)" IsChecked="{Binding IsSailingEnabled, Mode=TwoWay}"/>
+                                <CheckBox Content="Sailing Mode (requires writable OEM EC charge-cut support)" IsChecked="{Binding IsSailingEnabled, Mode=TwoWay}"/>
+                                <TextBlock Text="{Binding SailingCapabilityNote}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 <DockPanel Margin="0,10,0,0">
                                     <TextBlock Text="Sailing Hysteresis Drop (%)" Foreground="{DynamicResource TextMutedBrush}"/>
                                     <TextBlock Text="{Binding SailingHysteresisPercent, StringFormat={}{0}%}" FontWeight="SemiBold" HorizontalAlignment="Right"/>

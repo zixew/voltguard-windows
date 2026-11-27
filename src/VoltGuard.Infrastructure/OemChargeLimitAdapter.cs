@@ -104,7 +104,26 @@ public sealed class OemChargeLimitAdapter
         return OemVendorFamily.Generic;
     }
 
-    public (ChargeControlMode Mode, bool Applied, string DiagnosticNote) TryApplyHardwareLimit(int limitPercent, bool enabled)
+    public static string BuildOemGuidance(OemVendorFamily family, string model, bool hardwareCapApplied, bool accessDenied)
+    {
+        if (hardwareCapApplied)
+            return $"{model}: Hardware charge limit active via OEM firmware interface.";
+
+        if (accessDenied && !IsRunningAsAdministrator())
+            return $"{model}: Administrator access required for OEM hardware charge control. Thermal Power Guard & Unplug Alerts remain active.";
+
+        return family switch
+        {
+            OemVendorFamily.Acer => $"{model}: Acer does not expose a public Windows charge-cut API; Sailing Mode is disabled. Use Acer Care Center / Acer Sense for the built-in 80% EC limit. VoltGuard handles Thermal Power Guard, Unplug Alerts & Energy Monitor.",
+            OemVendorFamily.Dell => $"{model}: Use Dell Power Manager / Dell Optimizer for BIOS charge cutoff; Sailing Mode is disabled. VoltGuard handles Thermal Power Guard, Unplug Alerts & Energy Monitor.",
+            OemVendorFamily.Hp => $"{model}: Use HP Battery Health Manager / myHP for firmware charge cutoff; Sailing Mode is disabled. VoltGuard handles Thermal Power Guard, Unplug Alerts & Energy Monitor.",
+            OemVendorFamily.Msi => $"{model}: Use MSI Center (Battery Master) for EC charge cutoff; Sailing Mode is disabled. VoltGuard handles Thermal Power Guard, Unplug Alerts & Energy Monitor.",
+            OemVendorFamily.MicrosoftSurface => $"{model}: Surface manages Smart Charging in firmware; Sailing Mode is disabled. VoltGuard handles Thermal Power Guard, Unplug Alerts & Energy Monitor.",
+            _ => $"{model}: Firmware did not expose writable charge-cut control; Sailing Mode is disabled. Thermal Power Guard, Unplug Alerts & Energy Monitor remain active."
+        };
+    }
+
+    public (ChargeControlMode Mode, bool Applied, HardwareCapabilities Capabilities) TryApplyHardwareLimit(int limitPercent, bool enabled)
     {
         var vendor = DetectManufacturer();
         var model = DetectSystemModel();
@@ -115,81 +134,50 @@ public sealed class OemChargeLimitAdapter
 
         switch (family)
         {
-            case OemVendorFamily.Acer:
-                // Acer Aspire / Swift / Nitro Care Center & Acer Sense battery charge limit (80% / 100%)
-                if (TryApplyAcerChargeLimit(target, isCapActive, out var acerDenied))
-                {
-                    var label = isCapActive ? "80% Acer Care Charge Limit" : "100% Full Charge";
-                    return (ChargeControlMode.OemHardwareLimit, true, $"{model}: {label} applied.");
-                }
-                accessDenied |= acerDenied;
-                break;
-
             case OemVendorFamily.Lenovo:
                 if (TryApplyLenovoConservation(isCapActive, out var lenovoWmiDenied) ||
                     (TrySetRegistryDword(@"SOFTWARE\Lenovo\PWRMGRV\Data", "ChargeStartControl", Math.Max(40, target - 5), out var lenovoRegDenied) &&
                      TrySetRegistryDword(@"SOFTWARE\Lenovo\PWRMGRV\Data", "ChargeStopControl", target, out _)))
                 {
-                    return (ChargeControlMode.OemHardwareLimit, true, $"{model}: Lenovo charge threshold set to {target}%.");
+                    var caps = new HardwareCapabilities(true, model, BuildOemGuidance(family, model, true, false));
+                    return (ChargeControlMode.OemHardwareLimit, true, caps);
                 }
                 accessDenied |= lenovoWmiDenied;
                 break;
 
             case OemVendorFamily.Asus:
                 if (TryApplyAsusWmiLimit(target, out var asusWmiDenied) ||
-                    TrySetRegistryDword(@"SOFTWARE\ASUS\ASUS System Control Interface\AsusBatteryHealthCharging", "ChargeLimit", target, out var asusRegDenied))
+                    TrySetRegistryDword(@"SOFTWARE\ASUS\ASUS System Control Interface\AsusBatteryHealthCharging", "ChargeLimit", target, out _))
                 {
-                    return (ChargeControlMode.OemHardwareLimit, true, $"{model}: ASUS battery care limit set to {target}%.");
+                    var caps = new HardwareCapabilities(true, model, BuildOemGuidance(family, model, true, false));
+                    return (ChargeControlMode.OemHardwareLimit, true, caps);
                 }
                 accessDenied |= asusWmiDenied;
                 break;
 
-            case OemVendorFamily.Dell:
-                if (TryProbeWmiNamespace(@"root\dcim\sysman", "SELECT * FROM DCIM_BIOSService", out var dellDenied))
-                    return (ChargeControlMode.OemHardwareLimit, true, $"{model}: Dell Command BIOS interface detected ({target}%).");
-                accessDenied |= dellDenied;
-                break;
-
-            case OemVendorFamily.Hp:
-                if (TryProbeWmiNamespace(@"root\HP\InstrumentedBIOS", "SELECT * FROM HP_BIOSSettingInterface", out var hpDenied))
-                    return (ChargeControlMode.OemHardwareLimit, true, $"{model}: HP Instrumented BIOS interface detected ({target}%).");
-                accessDenied |= hpDenied;
-                break;
-
-            case OemVendorFamily.Msi:
-                if (TryProbeWmiNamespace(@"root\WMI", "SELECT * FROM MSI_System", out var msiDenied))
-                    return (ChargeControlMode.OemHardwareLimit, true, $"{model}: MSI EC interface detected ({target}%).");
-                accessDenied |= msiDenied;
+            case OemVendorFamily.Acer:
+                // Only report OemHardwareLimit when a writable Acer Care Center key actually exists and succeeds
+                if (TryApplyAcerCareRegistry(isCapActive, out var acerDenied))
+                {
+                    var caps = new HardwareCapabilities(true, model, BuildOemGuidance(family, model, true, false));
+                    return (ChargeControlMode.OemHardwareLimit, true, caps);
+                }
+                accessDenied |= acerDenied;
                 break;
         }
 
-        if (accessDenied && !IsRunningAsAdministrator())
-        {
-            return (
-                ChargeControlMode.UniversalPowerGuard,
-                false,
-                $"{model}: Universal Power Guard active. Click 'Run as Administrator' in System & Guide for OEM hardware limit."
-            );
-        }
-
-        return (
-            ChargeControlMode.UniversalPowerGuard,
-            false,
-            $"{model}: Universal Power Guard active (Power Plan, Thermal Cutoff, Sailing & Tray Guard)."
-        );
+        var fallbackCaps = new HardwareCapabilities(false, model, BuildOemGuidance(family, model, false, accessDenied));
+        return (ChargeControlMode.UniversalPowerGuard, false, fallbackCaps);
     }
 
-    private static bool TryApplyAcerChargeLimit(int target, bool enable80Cap, out bool accessDenied)
+    private static bool TryApplyAcerCareRegistry(bool enable80Cap, out bool accessDenied)
     {
         accessDenied = false;
         var capValue = enable80Cap ? 1 : 0;
-
-        // 1. Acer Care Center / Acer Sense registry endpoints (64-bit hive)
         var acerPaths = new[]
         {
             (@"SOFTWARE\OEM\Acer\CareCenter\BatteryChargeLimit", "Enable"),
-            (@"SOFTWARE\Acer\CareCenter\BatteryChargeLimit", "Enable"),
-            (@"SOFTWARE\OEM\Acer\PowerManagement", "BatteryChargeLimit")
+            (@"SOFTWARE\Acer\CareCenter\BatteryChargeLimit", "Enable")
         };
 
         foreach (var (path, valueName) in acerPaths)
@@ -198,12 +186,6 @@ public sealed class OemChargeLimitAdapter
                 return true;
             accessDenied |= denied;
         }
-
-        // 2. Acer WMI namespace probe (Aspire / Swift / Nitro WMI)
-        if (TryProbeWmiNamespace(@"root\WMI", "SELECT * FROM AcerWMI", out var wmiDenied))
-            return true;
-        accessDenied |= wmiDenied;
-
         return false;
     }
 
@@ -250,26 +232,6 @@ public sealed class OemChargeLimitAdapter
                     obj.InvokeMethod("DEVS", inParams, null);
                     return true;
                 }
-            }
-        }
-        catch (ManagementException mex) when (mex.ErrorCode == ManagementStatus.AccessDenied)
-        {
-            accessDenied = true;
-        }
-        catch { }
-        return false;
-    }
-
-    private static bool TryProbeWmiNamespace(string scope, string query, out bool accessDenied)
-    {
-        accessDenied = false;
-        try
-        {
-            using var searcher = new ManagementObjectSearcher(scope, query);
-            using var results = searcher.Get();
-            foreach (ManagementObject obj in results)
-            {
-                using (obj) { return true; }
             }
         }
         catch (ManagementException mex) when (mex.ErrorCode == ManagementStatus.AccessDenied)

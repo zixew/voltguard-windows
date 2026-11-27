@@ -14,8 +14,20 @@ public enum GuardStatus
     SailingHold,
     ThermalPaused,
     TopUpOverride,
-    ManualDischarge,
     CalibrationActive
+}
+
+public sealed record HardwareCapabilities(
+    bool SupportsHardwareChargeLimit,
+    string OemModel,
+    string GuidanceMessage
+)
+{
+    public static HardwareCapabilities UniversalDefault { get; } = new(
+        SupportsHardwareChargeLimit: false,
+        OemModel: "Windows PC",
+        GuidanceMessage: "Windows 10/11 does not expose a universal hardware charge-cut API. Thermal Power Guard, Unplug Alerts, Energy Monitor, and Calibration remain active."
+    );
 }
 
 public sealed record BatteryTelemetry(

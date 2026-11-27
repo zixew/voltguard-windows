@@ -113,19 +113,26 @@ public partial class PowerTopologyCard : System.Windows.Controls.UserControl
         RightDot2.Visibility = Visibility.Visible;
         if (IsCharging)
         {
+            RightDot1.Opacity = 1.0;
+            RightDot2.Opacity = 0.65;
             Canvas.SetLeft(RightDot1, _progress * rightWidth);
             Canvas.SetLeft(RightDot2, p2 * rightWidth);
         }
         else if (!IsAcConnected)
         {
             // Discharging from battery -> system
+            RightDot1.Opacity = 1.0;
+            RightDot2.Opacity = 0.65;
             Canvas.SetLeft(RightDot1, (1.0 - _progress) * rightWidth);
             Canvas.SetLeft(RightDot2, (1.0 - p2) * rightWidth);
         }
         else
         {
-            RightDot1.Visibility = Visibility.Collapsed;
-            RightDot2.Visibility = Visibility.Collapsed;
+            // Trickle / AC standby monitoring pulse so flow remains visibly alive at 100% AC
+            RightDot1.Opacity = 0.45;
+            RightDot2.Opacity = 0.25;
+            Canvas.SetLeft(RightDot1, _progress * rightWidth);
+            Canvas.SetLeft(RightDot2, p2 * rightWidth);
         }
     }
 }

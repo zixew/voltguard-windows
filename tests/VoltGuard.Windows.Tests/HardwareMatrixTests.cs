@@ -24,6 +24,14 @@ public class HardwareMatrixTests
     }
 
     [Fact]
+    public void BuildOemGuidance_ForAcerWithoutEcApi_ExplainsCareCenterAndDisabledSailing()
+    {
+        var note = OemChargeLimitAdapter.BuildOemGuidance(OemVendorFamily.Acer, "Acer Aspire 14", false, false);
+        Assert.Contains("Acer Care Center", note);
+        Assert.Contains("Sailing Mode is disabled", note);
+    }
+
+    [Fact]
     public void ProcessEnergyMonitor_ProtectsCriticalSystemAndSelfProcesses()
     {
         Assert.True(ProcessEnergyMonitor.IsProtectedProcess(4, "System"));

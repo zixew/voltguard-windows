@@ -64,10 +64,7 @@
 
             <!-- Footer -->
             <DockPanel>
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="Toggle Guard" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Margin="0,0,6,0" Click="OnToggleGuardClick"/>
-                    <Button Content="Discharge" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Click="OnDischargeClick"/>
-                </StackPanel>
+                <Button Content="Toggle Guard" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Click="OnToggleGuardClick"/>
                 <Button Content="Quit" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" HorizontalAlignment="Right" Click="OnQuitClick"/>
             </DockPanel>
         </StackPanel>

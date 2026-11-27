@@ -39,14 +39,13 @@ public class ChargePolicyTests
     }
 
     [Fact]
-    public void EvaluateStatus_ReturnsSailingHold_WhenAboveFloorAndHolding()
+    public void EvaluateStatus_ReturnsSailingHold_OnlyWhenHardwareChargeLimitSupported()
     {
         var policy = ChargePolicy.Default;
         var telemetry = BatteryTelemetry.Empty with { Percentage = 77, IsAcConnected = true, TemperatureCelsius = 30.0 };
 
-        var status = policy.EvaluateStatus(telemetry, isSailingHolding: true, CalibrationStage.Idle);
-
-        Assert.Equal(GuardStatus.SailingHold, status);
+        Assert.Equal(GuardStatus.SailingHold, policy.EvaluateStatus(telemetry, isSailingHolding: true, CalibrationStage.Idle, supportsHardwareChargeLimit: true));
+        Assert.Equal(GuardStatus.ChargingAllowed, policy.EvaluateStatus(telemetry, isSailingHolding: true, CalibrationStage.Idle, supportsHardwareChargeLimit: false));
     }
 
     [Fact]
