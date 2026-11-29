@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace VoltGuard.Domain;
 
@@ -34,13 +35,33 @@ public sealed record AppcastManifest(
         PropertyNameCaseInsensitive = true
     };
 
+    private static readonly Regex SafeSemVerRegex = new(@"^\d+\.\d+\.\d+$", RegexOptions.Compiled);
+    private static readonly HashSet<string> AllowedUpdateHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "voltguard-mocha.vercel.app",
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
+    };
+
+    public static bool IsSafeSemVer(string? version) =>
+        !string.IsNullOrWhiteSpace(version) && SafeSemVerRegex.IsMatch(version.Trim().TrimStart('v', 'V'));
+
+    public static bool IsAllowedUpdateUrl(string? url) =>
+        !string.IsNullOrWhiteSpace(url)
+        && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && AllowedUpdateHosts.Contains(uri.Host);
+
     public static AppcastManifest? Parse(string json)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
         try
         {
             var manifest = JsonSerializer.Deserialize<AppcastManifest>(json, JsonOptions);
-            if (manifest is null || string.IsNullOrWhiteSpace(manifest.Version) || string.IsNullOrWhiteSpace(manifest.InstallerUrl))
+            if (manifest is null
+                || !IsSafeSemVer(manifest.Version)
+                || !IsAllowedUpdateUrl(manifest.InstallerUrl))
                 return null;
             return manifest;
         }

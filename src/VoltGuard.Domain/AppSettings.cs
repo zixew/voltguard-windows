@@ -85,7 +85,7 @@ public sealed record AppSettings(
         PreventSleepDuringActiveGuard: true,
         EnableTrayNotifications: true,
         AutoCheckUpdates: true,
-        AutoInstallSilentUpdates: true,
+        AutoInstallSilentUpdates: false,
         Theme: AppThemeMode.ObsidianSlate,
         AccentHex: "#10B981",
         CornerRadius: 12.0,

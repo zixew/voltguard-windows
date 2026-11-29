@@ -33,7 +33,7 @@ public sealed class BatteryReportService
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "powercfg.exe",
+                FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "powercfg.exe"),
                 Arguments = $"/batteryreport /xml /output \"{tempXml}\"",
                 CreateNoWindow = true,
                 UseShellExecute = false,

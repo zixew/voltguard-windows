@@ -39,11 +39,19 @@ public sealed class WindowsUpdateService
         try
         {
             if (!Directory.Exists(UpdatesDirectory)) return;
+            var dirInfo = new DirectoryInfo(UpdatesDirectory);
+            if ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0) return;
             foreach (var pattern in new[] { "*.exe", "*.tmp", "*.cmd" })
             {
                 foreach (var file in Directory.EnumerateFiles(UpdatesDirectory, pattern))
                 {
-                    try { File.Delete(file); } catch { }
+                    try
+                    {
+                        var attrs = File.GetAttributes(file);
+                        if ((attrs & FileAttributes.ReparsePoint) == 0)
+                            File.Delete(file);
+                    }
+                    catch { }
                 }
             }
         }
@@ -104,32 +112,36 @@ public sealed class WindowsUpdateService
         CancellationToken ct = default,
         IProgress<UpdateProgressReport>? stageProgress = null)
     {
-        var targetExe = Environment.ProcessPath;
-        var canSwapInPlace = !string.IsNullOrWhiteSpace(targetExe)
-            && !string.IsNullOrWhiteSpace(update.BinaryUrl)
-            && !string.IsNullOrWhiteSpace(update.BinarySha256)
-            && IsDirectoryWritable(Path.GetDirectoryName(targetExe));
+        if (!AppcastManifest.IsSafeSemVer(update.LatestVersion)
+            || !AppcastManifest.IsAllowedUpdateUrl(update.InstallerUrl)
+            || string.IsNullOrWhiteSpace(update.ExpectedSha256))
+            return (false, "Missing or untrusted verified update package in manifest.");
 
-        if (canSwapInPlace)
-            return await DownloadAndSwapBinarySilentlyAsync(update.BinaryUrl!, update.BinarySha256!, targetExe!, update.LatestVersion, progress, ct, stageProgress);
-
-        if (string.IsNullOrWhiteSpace(update.InstallerUrl) || string.IsNullOrWhiteSpace(update.ExpectedSha256))
-            return (false, "Missing verified update package in manifest.");
-
+        var cleanVersion = update.LatestVersion.Trim().TrimStart('v', 'V');
         Directory.CreateDirectory(UpdatesDirectory);
-        var installerPath = Path.Combine(UpdatesDirectory, $"VoltGuard-Windows-Setup-{update.LatestVersion}.exe");
+        var installerPath = Path.Combine(UpdatesDirectory, $"VoltGuard-Windows-Setup-{cleanVersion}.exe");
         var tempPath = installerPath + ".tmp";
 
         try
         {
-            var verified = await DownloadAndVerifyAsync(update.InstallerUrl, update.ExpectedSha256, tempPath, progress, ct, stageProgress);
+            var verified = await DownloadAndVerifyAsync(update.InstallerUrl!, update.ExpectedSha256, tempPath, progress, ct, stageProgress);
             if (!verified)
                 return (false, "Installer SHA-256 verification failed. Update aborted.");
 
-            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 35, "Staging silent installer..."));
+            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 35, "Staging verified installer..."));
             File.Move(tempPath, installerPath, overwrite: true);
+
+            await using (var reverifyStream = new FileStream(installerPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (!AppcastManifest.VerifySha256Stream(reverifyStream, update.ExpectedSha256))
+                {
+                    TryDelete(installerPath);
+                    return (false, "Installer integrity re-check failed before launch.");
+                }
+            }
+
             progress?.Report(100);
-            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 75, $"Launching v{update.LatestVersion} installer..."));
+            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 75, $"Launching v{cleanVersion} installer..."));
 
             using var proc = Process.Start(new ProcessStartInfo
             {
@@ -138,75 +150,13 @@ public sealed class WindowsUpdateService
                 UseShellExecute = true
             });
 
-            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Completed, 100, $"Applying VoltGuard v{update.LatestVersion} silently..."));
-            return (true, $"Applying VoltGuard v{update.LatestVersion} silently...");
+            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Completed, 100, $"Applying VoltGuard v{cleanVersion}..."));
+            return (true, $"Applying VoltGuard v{cleanVersion}...");
         }
         catch (Exception ex)
         {
             TryDelete(tempPath);
             return (false, $"Update failed: {ex.Message}");
-        }
-    }
-
-    private static async Task<(bool Success, string Message)> DownloadAndSwapBinarySilentlyAsync(
-        string binaryUrl,
-        string expectedSha256,
-        string targetExePath,
-        string targetVersion,
-        IProgress<double>? progress,
-        CancellationToken ct,
-        IProgress<UpdateProgressReport>? stageProgress = null)
-    {
-        Directory.CreateDirectory(UpdatesDirectory);
-        var stagedBinary = Path.Combine(UpdatesDirectory, $"VoltGuard-{targetVersion}.exe");
-        var tempPath = stagedBinary + ".tmp";
-        var swapScript = Path.Combine(UpdatesDirectory, $"apply-update-{Environment.ProcessId}.cmd");
-
-        try
-        {
-            var verified = await DownloadAndVerifyAsync(binaryUrl, expectedSha256, tempPath, progress, ct, stageProgress);
-            if (!verified)
-                return (false, "Update binary SHA-256 verification failed. Aborted.");
-
-            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 40, "Preparing in-place binary swap..."));
-            File.Move(tempPath, stagedBinary, overwrite: true);
-            progress?.Report(100);
-            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 85, $"Applying VoltGuard v{targetVersion} & relaunching..."));
-
-            // Hidden script waits for current PID to exit, replaces VoltGuard.exe in-place, and relaunches silently
-            var pid = Environment.ProcessId;
-            var script = $"""
-            @echo off
-            setlocal
-            :waitloop
-            tasklist /FI "PID eq {pid}" 2>NUL | find /I "{pid}" >NUL
-            if not errorlevel 1 (
-              timeout /t 1 /nobreak >NUL
-              goto waitloop
-            )
-            move /Y "{stagedBinary}" "{targetExePath}" >NUL 2>&1
-            start "" "{targetExePath}"
-            del "%~f0" >NUL 2>&1
-            """;
-            await File.WriteAllTextAsync(swapScript, script, ct);
-
-            using var proc = Process.Start(new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                Arguments = $"/c \"{swapScript}\"",
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
-                UseShellExecute = false
-            });
-
-            return (true, $"Installing VoltGuard v{targetVersion} silently (no installer)...");
-        }
-        catch (Exception ex)
-        {
-            TryDelete(tempPath);
-            TryDelete(stagedBinary);
-            TryDelete(swapScript);
-            return (false, $"Silent update failed: {ex.Message}");
         }
     }
 

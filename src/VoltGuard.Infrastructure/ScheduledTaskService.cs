@@ -6,13 +6,16 @@ public sealed class ScheduledTaskService
 {
     public const string TaskName = "VoltGuard-OemHelper";
 
+    private static string SchtasksExePath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "schtasks.exe");
+
     public bool IsElevatedTaskInstalled()
     {
         try
         {
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = SchtasksExePath,
                 Arguments = $"/Query /TN \"{TaskName}\"",
                 CreateNoWindow = true,
                 UseShellExecute = false,
@@ -30,6 +33,16 @@ public sealed class ScheduledTaskService
         }
     }
 
+    public static bool IsProtectedInstallPath(string? exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath)) return false;
+        var full = Path.GetFullPath(exePath);
+        var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        return (!string.IsNullOrEmpty(pf) && full.StartsWith(pf, StringComparison.OrdinalIgnoreCase))
+            || (!string.IsNullOrEmpty(pf86) && full.StartsWith(pf86, StringComparison.OrdinalIgnoreCase));
+    }
+
     public (bool Success, string Message) InstallElevatedTask()
     {
         try
@@ -38,9 +51,12 @@ public sealed class ScheduledTaskService
             if (string.IsNullOrWhiteSpace(exePath))
                 return (false, "Unable to locate VoltGuard.exe path.");
 
+            if (!IsProtectedInstallPath(exePath))
+                return (false, "Security policy: elevated logon task requires installation under Program Files.");
+
             var psi = new ProcessStartInfo
             {
-                FileName = "schtasks.exe",
+                FileName = SchtasksExePath,
                 Arguments = $"/Create /TN \"{TaskName}\" /TR \"\\\"{exePath}\\\" --minimized\" /SC ONLOGON /RL HIGHEST /F",
                 UseShellExecute = true,
                 Verb = "runas",
