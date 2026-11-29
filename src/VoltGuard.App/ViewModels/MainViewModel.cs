@@ -402,6 +402,37 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsRunningAsAdmin => OemChargeLimitAdapter.IsRunningAsAdministrator();
     public bool SupportsHardwareChargeLimit => _capabilities.SupportsHardwareChargeLimit;
+
+    private bool _thermalSensorSeen;
+    public bool IsBatteryPresent => _telemetry.HasBattery;
+    public bool CanUseThermalGuard => _telemetry.HasBattery && _thermalSensorSeen;
+    public bool IsThermalUnavailable => !CanUseThermalGuard;
+    public string ThermalCapabilityNote => !_telemetry.HasBattery
+        ? (IsIndonesian ? "Dinonaktifkan: perangkat ini tidak punya baterai." : "Disabled: this device has no battery.")
+        : (IsIndonesian
+            ? "Dinonaktifkan: Windows tidak menampilkan sensor suhu di laptop ini, jadi Thermal Guard tidak bisa bekerja."
+            : "Disabled: Windows does not expose a thermal sensor on this laptop, so Thermal Guard cannot work.");
+
+    private void RefreshCapabilityState()
+    {
+        var sensorNow = _telemetry.TemperatureCelsius > 0;
+        if (sensorNow && !_thermalSensorSeen)
+        {
+            _thermalSensorSeen = true;
+            OnPropertyChanged(nameof(CanUseThermalGuard));
+            OnPropertyChanged(nameof(IsThermalUnavailable));
+            OnPropertyChanged(nameof(ThermalCapabilityNote));
+        }
+        if (_lastHasBattery != _telemetry.HasBattery)
+        {
+            _lastHasBattery = _telemetry.HasBattery;
+            OnPropertyChanged(nameof(IsBatteryPresent));
+            OnPropertyChanged(nameof(CanUseThermalGuard));
+            OnPropertyChanged(nameof(IsThermalUnavailable));
+            OnPropertyChanged(nameof(ThermalCapabilityNote));
+        }
+    }
+    private bool _lastHasBattery = true;
     public string SailingCapabilityNote => SupportsHardwareChargeLimit
         ? "Hardware EC limit active: pauses charging until battery drops below hysteresis floor."
         : "Disabled on this laptop: firmware/WMI does not expose writable charge-cut control. Use your OEM app (e.g. Acer Care Center / Sense) for 80% EC cutoff.";
@@ -1073,7 +1104,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public void ToggleLimitCommand() => IsLimitEnabled = !IsLimitEnabled;
-    public void ToggleTopUpCommand() => TopUpActive = !TopUpActive;
+    public void ToggleTopUpCommand() => TopUpActive = _telemetry.HasBattery && !TopUpActive;
 
     public bool RestartAsAdministrator()
     {
@@ -1098,6 +1129,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void StartCalibrationCommand()
     {
+        if (!_telemetry.HasBattery) return;
         _calibration = _calibration.Start(_settings.ChargeLimitPercent, DateTimeOffset.Now);
         TopUpActive = true;
         OnPropertyChanged(nameof(Calibration));
@@ -1458,6 +1490,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
+        RefreshCapabilityState();
         _guardStatus = policy.EvaluateStatus(_telemetry, _isSailingHolding, _calibration.Stage, _capabilities.SupportsHardwareChargeLimit);
 
         if (_guardStatus == GuardStatus.ThermalPaused)

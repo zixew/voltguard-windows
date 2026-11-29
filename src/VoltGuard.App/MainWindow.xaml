@@ -92,7 +92,7 @@
                             <TextBlock Text="{Binding SelectedThemeLabel, StringFormat=Theme: {0}}" FontSize="11" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Content="{Binding Loc[SidebarTopUp]}" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" Margin="0,0,0,8"/>
+                    <Button Content="{Binding Loc[SidebarTopUp]}" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" IsEnabled="{Binding IsBatteryPresent}" Margin="0,0,0,8"/>
                     <Button Content="{Binding Loc[SidebarSupport]}" Style="{DynamicResource SecondaryButtonStyle}" Click="OnSidebarSupportClick" Margin="0,0,0,8" Padding="10,6" FontSize="11"/>
                     <UniformGrid Columns="2" Margin="0,0,0,6">
                         <Button Content="EN" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,5" FontSize="11" Margin="0,0,3,0" Click="OnSetEnglishClick"/>
@@ -454,7 +454,9 @@
                         </Border>
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
-                            <StackPanel>
+                            <StackPanel IsEnabled="{Binding CanUseThermalGuard}">
+                                <TextBlock Text="{Binding ThermalCapabilityNote}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                           Visibility="{Binding IsThermalUnavailable, Converter={StaticResource BoolToVis}}"/>
                                 <DockPanel>
                                     <TextBlock Text=" (?)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" ToolTip="{Binding Loc[InfoThermal]}" DockPanel.Dock="Right" VerticalAlignment="Center" Cursor="Help"/>
                                     <CheckBox Content="{Binding Loc[ThermalGuardTitle]}" ToolTip="{Binding Loc[InfoThermal]}" IsChecked="{Binding IsThermalGuardEnabled, Mode=TwoWay}"/>
@@ -547,7 +549,7 @@
                                 <controls:CalibrationProgressView Stage="{Binding Calibration.Stage}" Margin="0,0,0,10"/>
                                 <TextBlock Text="{Binding Calibration.StatusMessage}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                 <WrapPanel>
-                                    <Button Content="{Binding Loc[StartCalibration]}" Style="{DynamicResource PrimaryButtonStyle}" Click="OnStartCalibrationClick" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding Loc[StartCalibration]}" Style="{DynamicResource PrimaryButtonStyle}" Click="OnStartCalibrationClick" IsEnabled="{Binding IsBatteryPresent}" Margin="0,0,8,0"/>
                                     <Button Content="{Binding Loc[Cancel]}" Style="{DynamicResource SecondaryButtonStyle}" Click="OnCancelCalibrationClick"/>
                                 </WrapPanel>
                             </StackPanel>

@@ -33,7 +33,7 @@ public sealed class WindowsBatteryTelemetryProvider
         var minutesRemaining = status.BatteryLifeTime > 0 ? status.BatteryLifeTime / 60 : 0;
 
         var (designCap, fullCap, remainingCap, voltageVolts, watts, wmiCharging, cycleCount) = ReadWmiBatteryData();
-        var tempCelsius = ReadThermalZoneCelsius(watts, isCharging);
+        var tempCelsius = ReadThermalZoneCelsius();
 
         if (wmiCharging.HasValue)
             isCharging = wmiCharging.Value;
@@ -177,7 +177,7 @@ public sealed class WindowsBatteryTelemetryProvider
         }
     }
 
-    private static double ReadThermalZoneCelsius(double watts = 0, bool isCharging = false)
+    private static double ReadThermalZoneCelsius()
     {
         // 1. Standard-user accessible Performance Counter WMI (root\cimv2)
         try
@@ -227,8 +227,7 @@ public sealed class WindowsBatteryTelemetryProvider
         }
         catch { }
 
-        // 3. Fallback thermal model when OEM hides ACPI thermal zone from non-admin users
-        var loadDelta = Math.Min(8.5, Math.Abs(watts) * 0.16 + (isCharging ? 1.4 : 0.3));
-        return Math.Round(30.2 + loadDelta, 1);
+        // 0 means "no readable sensor". Never invent a temperature: the UI and Thermal Guard treat 0 as unavailable.
+        return 0;
     }
 }
