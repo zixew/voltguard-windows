@@ -872,10 +872,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsUpdateAvailable => _latestUpdate?.IsUpdateAvailable == true;
     public bool IsCheckingUpdates => _isCheckingUpdates;
     public string CheckUpdatesButtonText => _isCheckingUpdates
-        ? (Loc.CurrentLanguage == AppLanguage.Indonesian ? "Memeriksa..." : "Checking...")
+        ? (_settings.Language == AppLanguage.Indonesian ? "Memeriksa..." : "Checking...")
         : Loc["CheckForUpdates"];
     public string InstallUpdatesButtonText => _isInstallingUpdate
-        ? (Loc.CurrentLanguage == AppLanguage.Indonesian ? "Memperbarui..." : "Updating...")
+        ? (_settings.Language == AppLanguage.Indonesian ? "Memperbarui..." : "Updating...")
         : Loc["UpdateSilentlyNow"];
 
     public string BatteryLevelHeadline => _telemetry.HasBattery ? $"{_telemetry.Percentage}%" : "AC Only";
