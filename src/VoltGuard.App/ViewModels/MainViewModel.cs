@@ -700,12 +700,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string BackendModeLabel => SupportsHardwareChargeLimit ? "OEM EC / WMI Write Active" : "Universal Power Guard (Read-Only EC)";
     public string DiagnosticsSummary => _diagnosticsSummary;
     public bool IsRunningDiagnostics => _isRunningDiagnostics;
+    public bool CanRunDiagnostics => !_isRunningDiagnostics;
+    public string RunDiagnosticsButtonText => _isRunningDiagnostics
+        ? (_settings.Language == AppLanguage.Indonesian ? "Memindai..." : "Scanning...")
+        : Loc["DiagRunTest"];
 
     public async Task RunDiagnosticsSelfTestAsync()
     {
         if (_isRunningDiagnostics) return;
         _isRunningDiagnostics = true;
         OnPropertyChanged(nameof(IsRunningDiagnostics));
+        OnPropertyChanged(nameof(CanRunDiagnostics));
+        OnPropertyChanged(nameof(RunDiagnosticsButtonText));
         DiagnosticsResults.Clear();
         _diagnosticsSummary = "Scanning Windows power subsystem...";
         OnPropertyChanged(nameof(DiagnosticsSummary));
@@ -733,6 +739,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _isRunningDiagnostics = false;
         OnPropertyChanged(nameof(DiagnosticsSummary));
         OnPropertyChanged(nameof(IsRunningDiagnostics));
+        OnPropertyChanged(nameof(CanRunDiagnostics));
+        OnPropertyChanged(nameof(RunDiagnosticsButtonText));
     }
 
     public bool TopUpActive

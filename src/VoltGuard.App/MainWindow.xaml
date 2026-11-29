@@ -840,7 +840,7 @@
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,8">
                                     <TextBlock Text="{Binding Loc[DiagTitle]}" FontSize="15" FontWeight="SemiBold"/>
-                                    <Button Content="{Binding Loc[DiagRunTest]}" DockPanel.Dock="Right" Style="{DynamicResource PrimaryButtonStyle}" Padding="10,5" FontSize="11" Click="OnRunDiagnosticsClick"/>
+                                    <Button Content="{Binding RunDiagnosticsButtonText}" IsEnabled="{Binding CanRunDiagnostics}" DockPanel.Dock="Right" Style="{DynamicResource PrimaryButtonStyle}" Padding="10,5" FontSize="11" Click="OnRunDiagnosticsClick"/>
                                 </DockPanel>
                                 <TextBlock Text="{Binding DiagnosticsSummary}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,8"/>
                                 <ItemsControl ItemsSource="{Binding DiagnosticsResults}">
