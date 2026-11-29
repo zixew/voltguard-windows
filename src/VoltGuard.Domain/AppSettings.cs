@@ -75,7 +75,7 @@ public sealed record AppSettings(
         IsSailingEnabled: true,
         SailingHysteresisPercent: 5,
         IsThermalGuardEnabled: true,
-        MaxTemperatureCelsius: 38.0,
+        MaxTemperatureCelsius: 43.0,
         LaunchAtStartup: false,
         RestoreOnQuit: true,
         ShowTrayPercentage: true,

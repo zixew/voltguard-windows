@@ -39,7 +39,7 @@ public sealed class JsonSettingsStore
             : "#10B981";
         var limit = Math.Clamp(s.ChargeLimitPercent == 0 ? 80 : s.ChargeLimitPercent, 50, 100);
         var hyst = Math.Clamp(s.SailingHysteresisPercent == 0 ? 5 : s.SailingHysteresisPercent, 2, 15);
-        var maxTemp = s.MaxTemperatureCelsius is >= 30.0 and <= 50.0 ? s.MaxTemperatureCelsius : 38.0;
+        var maxTemp = s.MaxTemperatureCelsius is >= 35.0 and <= 55.0 ? s.MaxTemperatureCelsius : 43.0;
 
         var cleanWebhook = string.IsNullOrWhiteSpace(s.WebhookUrl) ? null : s.WebhookUrl.Trim();
         var cleanChargeOnWebhook = string.IsNullOrWhiteSpace(s.ChargeOnWebhookUrl) ? null : s.ChargeOnWebhookUrl.Trim();

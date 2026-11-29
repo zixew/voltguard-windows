@@ -261,7 +261,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         get => _settings.MaxTemperatureCelsius;
         set
         {
-            var clamped = Math.Round(Math.Clamp(value, 30.0, 50.0), 1);
+            var clamped = Math.Round(Math.Clamp(value, 35.0, 55.0), 1);
             if (Math.Abs(_settings.MaxTemperatureCelsius - clamped) < 0.05) return;
             _settings = _settings with { MaxTemperatureCelsius = clamped };
             ScheduleDebouncedSaveAndApply();

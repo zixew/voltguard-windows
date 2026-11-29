@@ -53,6 +53,8 @@ public partial class MainWindow : Window
     private void OnPreset80Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(80);
     private void OnPreset90Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(90);
     private void OnPreset100Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(100);
+    private void OnThermalPresetAcClick(object sender, RoutedEventArgs e) => _vm.MaxTemperatureCelsius = 40.0;
+    private void OnThermalPresetTropicalClick(object sender, RoutedEventArgs e) => _vm.MaxTemperatureCelsius = 44.0;
     private void OnPowerSaverClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanSaver();
     private void OnBalancedPlanClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanBalanced();
     private void OnHighPerfPlanClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanHighPerf();

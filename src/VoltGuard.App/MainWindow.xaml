@@ -456,7 +456,11 @@
                                     <TextBlock Text="{Binding Loc[MaxSafeTemp]}" Foreground="{DynamicResource TextMutedBrush}"/>
                                     <TextBlock Text="{Binding MaxTemperatureCelsius, StringFormat={}{0:F1} °C}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
                                 </DockPanel>
-                                <Slider Minimum="30" Maximum="50" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding MaxTemperatureCelsius, Mode=TwoWay}" Margin="0,6,0,0"/>
+                                <Slider Minimum="35" Maximum="55" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding MaxTemperatureCelsius, Mode=TwoWay}" Margin="0,6,0,0"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Button Content="{Binding Loc[ThermalPresetAC]}" Click="OnThermalPresetAcClick" Style="{StaticResource PillButtonStyle}" Padding="10,4" FontSize="11" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding Loc[ThermalPresetTropical]}" Click="OnThermalPresetTropicalClick" Style="{StaticResource PillButtonStyle}" Padding="10,4" FontSize="11"/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 

@@ -54,7 +54,7 @@ public sealed record ChargePolicy(
         IsSailingEnabled: true,
         SailingHysteresisPercent: 5,
         IsThermalGuardEnabled: true,
-        MaxTemperatureCelsius: 38.0,
+        MaxTemperatureCelsius: 43.0,
         TopUpTo100Active: false
     );
 
