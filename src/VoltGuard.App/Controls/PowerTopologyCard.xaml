@@ -22,8 +22,8 @@
 
         <!-- Flow 1 -->
         <Canvas x:Name="LeftFlowCanvas" Grid.Column="1" Height="24" VerticalAlignment="Center" Margin="6,0">
-            <Line X1="0" Y1="12" X2="120" Y2="12" Stroke="{DynamicResource BorderHairBrush}" StrokeThickness="2" StrokeDashArray="4,3"/>
-            <Ellipse x:Name="LeftDot1" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Canvas.Top="8.5"/>
+            <Line x:Name="LeftLine" X1="0" Y1="12" X2="120" Y2="12" Stroke="{DynamicResource BorderHairBrush}" StrokeThickness="2" StrokeDashArray="4,3" StrokeDashCap="Round"/>
+            <Ellipse x:Name="LeftDot1" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Canvas.Top="8.5"><Ellipse.Effect><DropShadowEffect Color="#10B981" BlurRadius="8" ShadowDepth="0" Opacity="0.8"/></Ellipse.Effect></Ellipse>
             <Ellipse x:Name="LeftDot2" Width="5" Height="5" Fill="{DynamicResource AccentBrush}" Opacity="0.55" Canvas.Top="9.5"/>
         </Canvas>
 
@@ -38,8 +38,8 @@
 
         <!-- Flow 2 -->
         <Canvas x:Name="RightFlowCanvas" Grid.Column="3" Height="24" VerticalAlignment="Center" Margin="6,0">
-            <Line X1="0" Y1="12" X2="120" Y2="12" Stroke="{DynamicResource BorderHairBrush}" StrokeThickness="2" StrokeDashArray="4,3"/>
-            <Ellipse x:Name="RightDot1" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Canvas.Top="8.5"/>
+            <Line x:Name="RightLine" X1="0" Y1="12" X2="120" Y2="12" Stroke="{DynamicResource BorderHairBrush}" StrokeThickness="2" StrokeDashArray="4,3" StrokeDashCap="Round"/>
+            <Ellipse x:Name="RightDot1" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Canvas.Top="8.5"><Ellipse.Effect><DropShadowEffect Color="#10B981" BlurRadius="8" ShadowDepth="0" Opacity="0.8"/></Ellipse.Effect></Ellipse>
             <Ellipse x:Name="RightDot2" Width="5" Height="5" Fill="{DynamicResource AccentBrush}" Opacity="0.55" Canvas.Top="9.5"/>
         </Canvas>
 

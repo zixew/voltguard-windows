@@ -40,6 +40,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["NavSystem"] = "System & Guide",
         ["NavUpdates"] = "Software Updates",
         ["SidebarTopUp"] = "Top Up to 100%",
+        ["SidebarSupport"] = "Contact Support",
         ["SidebarTopUpActive"] = "Cancel Top Up",
         ["SidebarUpdateReady"] = "Update Available",
 
@@ -161,6 +162,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["NavSystem"] = "Sistem & Panduan",
         ["NavUpdates"] = "Pembaruan",
         ["SidebarTopUp"] = "Isi Penuh 100%",
+        ["SidebarSupport"] = "Hubungi Support",
         ["SidebarTopUpActive"] = "Batal Isi Penuh",
         ["SidebarUpdateReady"] = "Update Tersedia",
 

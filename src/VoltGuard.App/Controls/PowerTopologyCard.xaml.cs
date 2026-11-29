@@ -58,6 +58,8 @@ public partial class PowerTopologyCard : System.Windows.Controls.UserControl
         IsVisibleChanged += (_, _) => UpdateTimerState();
         Loaded += (_, _) => UpdateTimerState();
         Unloaded += (_, _) => _flowTimer.Stop();
+        LeftFlowCanvas.SizeChanged += (_, e) => LeftLine.X2 = e.NewSize.Width;
+        RightFlowCanvas.SizeChanged += (_, e) => RightLine.X2 = e.NewSize.Width;
         UpdateLabels();
     }
 
