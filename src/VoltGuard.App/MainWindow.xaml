@@ -197,6 +197,7 @@
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>
+                <Button DockPanel.Dock="Bottom" Content="Contact Support" Style="{DynamicResource SecondaryButtonStyle}" Margin="12,8,12,12" Padding="10,7" FontSize="12" Click="OnSidebarSupportClick"/>
             </DockPanel>
         </Border>
 
@@ -866,7 +867,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,14,0,0">
+                        <Border x:Name="SupportSectionCard" Style="{StaticResource CardBorderStyle}" Margin="0,14,0,0">
                             <StackPanel>
                                 <TextBlock Text="Contact Support / Hubungi Support" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                 <TextBlock Text="Send bug reports or complaints with screenshots, videos, and automatic Windows diagnostics." Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
@@ -887,7 +888,8 @@
                                 <TextBox Text="{Binding SupportDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Height="72" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,8" ToolTip="Detailed description"/>
                                 <WrapPanel Margin="0,0,0,6">
                                     <Button Content="Attach Image / Video" Style="{DynamicResource SecondaryButtonStyle}" Click="OnAttachSupportMediaClick" Padding="12,6" FontSize="12" Margin="0,0,8,0"/>
-                                    <Button Content="Submit Support Ticket" Style="{DynamicResource PrimaryButtonStyle}" Click="OnSubmitSupportClick" Padding="14,6" FontSize="12"/>
+                                    <Button Content="Clear" Style="{DynamicResource SecondaryButtonStyle}" Click="OnClearSupportMediaClick" Padding="10,6" FontSize="12" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding SubmitSupportButtonText}" IsEnabled="{Binding CanSubmitSupport}" Style="{DynamicResource PrimaryButtonStyle}" Click="OnSubmitSupportClick" Padding="14,6" FontSize="12"/>
                                 </WrapPanel>
                                 <TextBlock Text="{Binding SupportStatusText}" FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
                             </StackPanel>

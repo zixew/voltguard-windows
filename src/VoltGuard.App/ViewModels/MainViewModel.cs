@@ -419,10 +419,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 AppThemeMode.MidnightAmber => "#F59E0B",
                 _ => "#10B981"
             };
-            _settings = _settings with { Theme = value, AccentHex = defaultAccent };
+            DeleteLocalWallpapers();
+            _settings = _settings with { Theme = value, AccentHex = defaultAccent, UseCustomWallpaper = false, CustomWallpaperPath = null };
             _settingsStore.Save(_settings);
             ThemeSettingsChanged?.Invoke(_settings);
             OnPropertyChanged();
+            OnPropertyChanged(nameof(UseCustomWallpaper));
+            OnPropertyChanged(nameof(CustomWallpaperPath));
             OnPropertyChanged(nameof(SelectedThemeLabel));
             OnPropertyChanged(nameof(AccentHex));
         }
@@ -658,16 +661,81 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool CoachShowCalibrationAction => _coachAdvice.Action == CoachActionKind.RunCalibration;
     public bool CoachShowBalancedAction => _coachAdvice.Action == CoachActionKind.ApplyBalancedLimit;
 
+    private static string WallpapersDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "VoltGuard",
+        "wallpapers");
+
+    private static void DeleteLocalWallpapers()
+    {
+        try
+        {
+            if (!Directory.Exists(WallpapersDirectory)) return;
+            foreach (var file in Directory.EnumerateFiles(WallpapersDirectory))
+            {
+                try { File.Delete(file); } catch { }
+            }
+        }
+        catch { }
+    }
+
+    public void SetCustomWallpaperFromFile(string sourcePath)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath)) return;
+        try
+        {
+            Directory.CreateDirectory(WallpapersDirectory);
+            DeleteLocalWallpapers();
+            var ext = Path.GetExtension(sourcePath);
+            if (string.IsNullOrWhiteSpace(ext)) ext = ".png";
+            var destPath = Path.Combine(WallpapersDirectory, $"wallpaper-{Guid.NewGuid():N}{ext.ToLowerInvariant()}");
+            File.Copy(sourcePath, destPath, overwrite: true);
+            CustomWallpaperPath = destPath;
+        }
+        catch { }
+    }
+
     public bool UseCustomWallpaper
     {
         get => _settings.UseCustomWallpaper;
-        set { if (_settings.UseCustomWallpaper == value) return; _settings = _settings with { UseCustomWallpaper = value }; _settingsStore.Save(_settings); OnPropertyChanged(); ThemeSettingsChanged?.Invoke(_settings); }
+        set
+        {
+            if (_settings.UseCustomWallpaper == value) return;
+            if (!value)
+            {
+                DeleteLocalWallpapers();
+                _settings = _settings with { UseCustomWallpaper = false, CustomWallpaperPath = null };
+                OnPropertyChanged(nameof(CustomWallpaperPath));
+            }
+            else
+            {
+                _settings = _settings with { UseCustomWallpaper = true };
+            }
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+            ThemeSettingsChanged?.Invoke(_settings);
+        }
     }
 
     public string CustomWallpaperPath
     {
         get => _settings.CustomWallpaperPath ?? string.Empty;
-        set { _settings = _settings with { CustomWallpaperPath = value, UseCustomWallpaper = !string.IsNullOrWhiteSpace(value) }; _settingsStore.Save(_settings); OnPropertyChanged(); OnPropertyChanged(nameof(UseCustomWallpaper)); ThemeSettingsChanged?.Invoke(_settings); }
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                DeleteLocalWallpapers();
+                _settings = _settings with { CustomWallpaperPath = null, UseCustomWallpaper = false };
+            }
+            else
+            {
+                _settings = _settings with { CustomWallpaperPath = value, UseCustomWallpaper = true };
+            }
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(UseCustomWallpaper));
+            ThemeSettingsChanged?.Invoke(_settings);
+        }
     }
 
     public double WallpaperScrimOpacity
@@ -806,10 +874,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsInstallingUpdate => _isInstallingUpdate;
 
+    private bool _isSubmittingSupport;
     public string SupportCategory { get => _supportCategory; set { _supportCategory = value; OnPropertyChanged(); } }
     public string SupportTitle { get => _supportTitle; set { _supportTitle = value; OnPropertyChanged(); } }
     public string SupportDescription { get => _supportDescription; set { _supportDescription = value; OnPropertyChanged(); } }
     public string SupportStatusText { get => _supportStatusText; private set { _supportStatusText = value; OnPropertyChanged(); } }
+    public bool CanSubmitSupport => !_isSubmittingSupport;
+    public string SubmitSupportButtonText => _isSubmittingSupport
+        ? (IsIndonesian ? "Mengirim..." : "Submitting...")
+        : (IsIndonesian ? "Kirim Tiket Support" : "Submit Support Ticket");
 
     public void AttachSupportFiles(IEnumerable<string> paths)
     {
@@ -818,13 +891,23 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         SupportStatusText = $"{_supportAttachmentPaths.Count} attachment(s) ready.";
     }
 
+    public void ClearSupportAttachments()
+    {
+        _supportAttachmentPaths.Clear();
+        SupportStatusText = string.Empty;
+    }
+
     public async Task SubmitSupportTicketAsync()
     {
+        if (_isSubmittingSupport) return;
         if (string.IsNullOrWhiteSpace(SupportTitle) || string.IsNullOrWhiteSpace(SupportDescription))
         {
             SupportStatusText = "Please enter both a summary and detailed description.";
             return;
         }
+        _isSubmittingSupport = true;
+        OnPropertyChanged(nameof(CanSubmitSupport));
+        OnPropertyChanged(nameof(SubmitSupportButtonText));
         SupportStatusText = "Uploading support ticket...";
         try
         {
@@ -872,6 +955,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         catch (Exception ex)
         {
             SupportStatusText = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            _isSubmittingSupport = false;
+            OnPropertyChanged(nameof(CanSubmitSupport));
+            OnPropertyChanged(nameof(SubmitSupportButtonText));
         }
     }
 

@@ -67,6 +67,14 @@ public partial class MainWindow : Window
             _vm.AttachSupportFiles(dlg.FileNames);
         }
     }
+    private void OnClearSupportMediaClick(object sender, RoutedEventArgs e) => _vm.ClearSupportAttachments();
+
+    private void OnSidebarSupportClick(object sender, RoutedEventArgs e)
+    {
+        _vm.SelectedTabIndex = 5;
+        Dispatcher.BeginInvoke(new Action(() => SupportSectionCard.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     private async void OnSubmitSupportClick(object sender, RoutedEventArgs e) => await _vm.SubmitSupportTicketAsync();
     private void OnPowerSaverClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanSaver();
     private void OnBalancedPlanClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanBalanced();
@@ -143,7 +151,7 @@ public partial class MainWindow : Window
             Filter = "Images (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp"
         };
         if (dlg.ShowDialog() == true)
-            _vm.CustomWallpaperPath = dlg.FileName;
+            _vm.SetCustomWallpaperFromFile(dlg.FileName);
     }
 
     private void OnClearWallpaperClick(object sender, RoutedEventArgs e)
