@@ -55,6 +55,19 @@ public partial class MainWindow : Window
     private void OnPreset100Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(100);
     private void OnThermalPresetAcClick(object sender, RoutedEventArgs e) => _vm.MaxTemperatureCelsius = 40.0;
     private void OnThermalPresetTropicalClick(object sender, RoutedEventArgs e) => _vm.MaxTemperatureCelsius = 44.0;
+    private void OnAttachSupportMediaClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Multiselect = true,
+            Filter = "Images & Videos|*.png;*.jpg;*.jpeg;*.webp;*.mp4;*.mov|All Files|*.*"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            _vm.AttachSupportFiles(dlg.FileNames);
+        }
+    }
+    private async void OnSubmitSupportClick(object sender, RoutedEventArgs e) => await _vm.SubmitSupportTicketAsync();
     private void OnPowerSaverClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanSaver();
     private void OnBalancedPlanClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanBalanced();
     private void OnHighPerfPlanClick(object sender, RoutedEventArgs e) => _vm.SetPowerPlanHighPerf();

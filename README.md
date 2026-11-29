@@ -1,13 +1,19 @@
-# VoltGuard for Windows
+# VoltGuard for Windows 10/11
 
-Battery protection, thermal guard, guided calibration, and weekday charging schedules for Windows 10/11 laptops.
+**VoltGuard Windows v2.1.3** — Fluent 2 desktop battery protection with OEM EC charge limits (Lenovo/ASUS), 2-Way Smart-Plug Webhooks, ACPI Thermal Zone Guard (`43°C` tropical default), PowerCfg Battery Report scanner, and Dual-Phase Realtime Silent Updates.
 
-## Features
-- **Hybrid OEM + Universal Power Guard**: Applies OEM charge limits where exposed (ASUS/Lenovo WMI/registry) and enforces universal Windows Power Plan + tray guard alerts on all Windows laptops.
-- **Thermal Guard & Sailing Mode**: Pauses charging alerts and switches to Power Saver when battery temperature exceeds your threshold, and uses hysteresis to reduce micro-cycling.
-- **Energy Monitor**: Ranks running processes by CPU & memory impact with Low / Medium / High filtering.
-- **5-Stage Guided Calibration & Schedules**: Step-by-step battery calibration plus automated weekday desk/travel limit rules.
-- **In-App HTTPS Auto-Updater**: Checks `https://voltguard-mocha.vercel.app/appcast-windows.json` (with GitHub Releases fallback), verifies SHA-256, runs silent installer updates, and cleans up temporary files.
+## Key Features
+- **Charge Guard & OEM EC Support**: Applies native EC charge thresholds on supported Lenovo/ASUS laptops, or triggers Home Assistant / Smart-Plug webhooks on any Windows 10/11 laptop.
+- **ACPI Thermal Zone Guard (`43°C` Default)**: Calibrated `35°C–55°C` system thermal zone thresholds with `AC Room (40°C)` and `Non-AC / Tropical (44°C)` quick presets.
+- **8-Check System Diagnostics & PowerCfg Scanner**: Verifies WMI battery sensors, ACPI thermal zones, power plans, and parses Windows `powercfg /batteryreport`.
+- **Dual-Phase Realtime Silent Updates**: Separate `1. Download Package (0–100%)` and `2. Verify & Install (0–100%)` progress bars with SHA-256 verification.
+- **Contact Support**: Submit bug reports with images, videos, and Windows diagnostics directly to `https://voltguard-mocha.vercel.app/api/support`.
 
-## Download
-Download `VoltGuard-Windows-Setup.exe` from [VoltGuard Website](https://voltguard-mocha.vercel.app/#download) or [GitHub Releases](https://github.com/zixew/voltguard-windows/releases/latest).
+## Build & Test
+```powershell
+dotnet test VoltGuard.sln
+```
+
+## Download & Ecosystem
+- Latest Setup EXE: https://github.com/zixew/voltguard-windows/releases/latest
+- Website & Downloads: https://voltguard-mocha.vercel.app

@@ -51,6 +51,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private double _installProgress;
     private string _downloadPhaseLabel = "0%";
     private string _installPhaseLabel = "Waiting";
+    private string _supportCategory = "Bug / Defect";
+    private string _supportTitle = string.Empty;
+    private string _supportDescription = string.Empty;
+    private string _supportStatusText = string.Empty;
+    private readonly List<string> _supportAttachmentPaths = new();
     private bool _isCheckingUpdates;
     private bool _isInstallingUpdate;
     private int _pollInFlight;
@@ -792,6 +797,75 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool IsInstallingUpdate => _isInstallingUpdate;
+
+    public string SupportCategory { get => _supportCategory; set { _supportCategory = value; OnPropertyChanged(); } }
+    public string SupportTitle { get => _supportTitle; set { _supportTitle = value; OnPropertyChanged(); } }
+    public string SupportDescription { get => _supportDescription; set { _supportDescription = value; OnPropertyChanged(); } }
+    public string SupportStatusText { get => _supportStatusText; private set { _supportStatusText = value; OnPropertyChanged(); } }
+
+    public void AttachSupportFiles(IEnumerable<string> paths)
+    {
+        _supportAttachmentPaths.Clear();
+        _supportAttachmentPaths.AddRange(paths.Take(3));
+        SupportStatusText = $"{_supportAttachmentPaths.Count} attachment(s) ready.";
+    }
+
+    public async Task SubmitSupportTicketAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SupportTitle) || string.IsNullOrWhiteSpace(SupportDescription))
+        {
+            SupportStatusText = "Please enter both a summary and detailed description.";
+            return;
+        }
+        SupportStatusText = "Uploading support ticket...";
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+            var attachments = _supportAttachmentPaths.Where(System.IO.File.Exists).Select(p =>
+            {
+                var ext = System.IO.Path.GetExtension(p).ToLowerInvariant();
+                var mime = ext is ".mp4" or ".mov" ? "video/mp4" : "image/png";
+                return new
+                {
+                    name = System.IO.Path.GetFileName(p),
+                    mimeType = mime,
+                    dataBase64 = Convert.ToBase64String(System.IO.File.ReadAllBytes(p))
+                };
+            }).ToArray();
+
+            var payload = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                platform = "Windows",
+                category = SupportCategory,
+                appVersion = $"v{VoltGuardReleaseInfo.CurrentVersion} ({VoltGuardReleaseInfo.CurrentBuild})",
+                deviceModel = Environment.MachineName,
+                title = SupportTitle.Trim(),
+                description = SupportDescription.Trim(),
+                diagnostics = $"{OsVersionLabel} | Battery {_telemetry.Percentage}% | Thermal {_telemetry.TemperatureCelsius:F1}C",
+                attachments
+            });
+            using var content = new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, "application/json");
+            var resp = await http.PostAsync("https://voltguard-mocha.vercel.app/api/support", content);
+            var body = await resp.Content.ReadAsStringAsync();
+            if (resp.IsSuccessStatusCode)
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(body);
+                var tid = doc.RootElement.TryGetProperty("ticketId", out var idEl) ? idEl.GetString() : "Submitted";
+                SupportStatusText = $"Ticket {tid} submitted! Track it at voltguard-mocha.vercel.app/#support.";
+                SupportTitle = string.Empty;
+                SupportDescription = string.Empty;
+                _supportAttachmentPaths.Clear();
+            }
+            else
+            {
+                SupportStatusText = $"Submit failed (HTTP {(int)resp.StatusCode}).";
+            }
+        }
+        catch (Exception ex)
+        {
+            SupportStatusText = $"Error: {ex.Message}";
+        }
+    }
 
     public bool CanInstallUpdate => _latestUpdate?.IsUpdateAvailable == true && !_isInstallingUpdate;
     public bool IsUpdateAvailable => _latestUpdate?.IsUpdateAvailable == true;

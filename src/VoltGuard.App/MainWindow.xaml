@@ -865,6 +865,33 @@
                                 <TextBlock Text="CLI Shortcuts: VoltGuard.exe --limit 80 | --topup | --power-saver | --balanced" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Contact Support / Hubungi Support" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBlock Text="Send bug reports or complaints with screenshots, videos, and automatic Windows diagnostics." Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox Grid.Column="0" SelectedValue="{Binding SupportCategory, Mode=TwoWay}" SelectedValuePath="Content">
+                                        <ComboBoxItem Content="Bug / Defect" IsSelected="True"/>
+                                        <ComboBoxItem Content="Charging / Thermal"/>
+                                        <ComboBoxItem Content="UI / UX"/>
+                                        <ComboBoxItem Content="Feature Request"/>
+                                    </ComboBox>
+                                    <TextBox Grid.Column="2" Text="{Binding SupportTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="Short summary"/>
+                                </Grid>
+                                <TextBox Text="{Binding SupportDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Height="72" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,8" ToolTip="Detailed description"/>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button Content="Attach Image / Video" Style="{DynamicResource SecondaryButtonStyle}" Click="OnAttachSupportMediaClick" Padding="12,6" FontSize="12" Margin="0,0,8,0"/>
+                                    <Button Content="Submit Support Ticket" Style="{DynamicResource PrimaryButtonStyle}" Click="OnSubmitSupportClick" Padding="14,6" FontSize="12"/>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding SupportStatusText}" FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
