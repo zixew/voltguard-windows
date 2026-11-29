@@ -77,7 +77,7 @@ jobs:
           if (-not (Test-Path $exePath)) { throw "Installed VoltGuard.exe missing at $exePath" }
           $fileVer = (Get-Item $exePath).VersionInfo.FileVersion
           Write-Host "Installed VoltGuard.exe FileVersion: $fileVer"
-          if ($fileVer -ne "2.1.1.12") { throw "Unexpected FileVersion: $fileVer" }
+          if ($fileVer -ne "2.1.2.13") { throw "Unexpected FileVersion: $fileVer" }
 
           Start-Sleep -Seconds 3
           $running = Get-Process -Name "VoltGuard" -ErrorAction SilentlyContinue
@@ -125,13 +125,12 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.1
-          name: VoltGuard for Windows v2.1.1
+          tag_name: v2.1.2
+          name: VoltGuard for Windows v2.1.2
           body: |
-            VoltGuard for Windows v2.1.1 (Build 12).
-            - Calibrated Thermal Guard default for tropical/non-AC climates (43.0°C, 35-55°C ACPI Thermal Zone range)
-            - Added AC Room (40°C) and Non-AC / Tropical (44°C) quick presets in Power & Charge Limits
-            - Clarified System Thermal Zone (ACPI) sensor label and InfoThermal tooltip
+            VoltGuard for Windows v2.1.2 (Build 13).
+            - Fixed missing Minimize/Maximize/Close titlebar buttons with vector Path icons and proper DockPanel order
+            - Added Dual-Phase Realtime Update Stepper (1. Download Package 0-100% -> 2. Verify & Install 0-100%)
           files: |
             installer/Output/VoltGuard-Windows-Setup.exe
             installer/Output/VoltGuard-Windows-Setup.exe.sha256

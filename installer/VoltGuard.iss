@@ -1,6 +1,6 @@
 #define MyAppName "VoltGuard"
-#define MyAppVersion "2.1.1"
-#define MyAppBuild "12"
+#define MyAppVersion "2.1.2"
+#define MyAppBuild "13"
 #define MyAppPublisher "VoltGuard"
 #define MyAppURL "https://voltguard-mocha.vercel.app"
 #define MyAppExeName "VoltGuard.exe"

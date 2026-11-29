@@ -47,6 +47,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private string _newScheduleLimit = "80%";
     private string _updateStatusText = "Ready to check for updates.";
     private double _updateProgress;
+    private double _downloadProgress;
+    private double _installProgress;
+    private string _downloadPhaseLabel = "0%";
+    private string _installPhaseLabel = "Waiting";
     private bool _isCheckingUpdates;
     private bool _isInstallingUpdate;
     private int _pollInFlight;
@@ -763,6 +767,32 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         private set { _updateProgress = value; OnPropertyChanged(); }
     }
 
+    public double DownloadProgress
+    {
+        get => _downloadProgress;
+        private set { _downloadProgress = value; OnPropertyChanged(); }
+    }
+
+    public double InstallProgress
+    {
+        get => _installProgress;
+        private set { _installProgress = value; OnPropertyChanged(); }
+    }
+
+    public string DownloadPhaseLabel
+    {
+        get => _downloadPhaseLabel;
+        private set { _downloadPhaseLabel = value; OnPropertyChanged(); }
+    }
+
+    public string InstallPhaseLabel
+    {
+        get => _installPhaseLabel;
+        private set { _installPhaseLabel = value; OnPropertyChanged(); }
+    }
+
+    public bool IsInstallingUpdate => _isInstallingUpdate;
+
     public bool CanInstallUpdate => _latestUpdate?.IsUpdateAvailable == true && !_isInstallingUpdate;
     public bool IsUpdateAvailable => _latestUpdate?.IsUpdateAvailable == true;
     public bool IsCheckingUpdates => _isCheckingUpdates;
@@ -1045,11 +1075,40 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (_latestUpdate is null || !_latestUpdate.IsUpdateAvailable || _isInstallingUpdate) return;
         _isInstallingUpdate = true;
+        DownloadProgress = 0;
+        InstallProgress = 0;
+        DownloadPhaseLabel = "0%";
+        InstallPhaseLabel = "Waiting";
         OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(IsInstallingUpdate));
         UpdateStatusText = $"Downloading VoltGuard v{_latestUpdate.LatestVersion} for silent update...";
 
         var progress = new Progress<double>(pct => UpdateProgress = pct);
-        var (success, message) = await _updateService.DownloadAndInstallUpdateAsync(_latestUpdate, progress);
+        var stageProgress = new Progress<UpdateProgressReport>(report =>
+        {
+            UpdateStatusText = report.Detail;
+            switch (report.Phase)
+            {
+                case UpdatePhase.Downloading:
+                    DownloadProgress = report.Percent;
+                    DownloadPhaseLabel = $"{report.Percent:F0}%";
+                    break;
+                case UpdatePhase.Verifying:
+                case UpdatePhase.Installing:
+                    DownloadProgress = 100;
+                    DownloadPhaseLabel = "100%";
+                    InstallProgress = report.Percent;
+                    InstallPhaseLabel = $"{report.Percent:F0}%";
+                    break;
+                case UpdatePhase.Completed:
+                    DownloadProgress = 100;
+                    DownloadPhaseLabel = "100%";
+                    InstallProgress = 100;
+                    InstallPhaseLabel = "100%";
+                    break;
+            }
+        });
+        var (success, message) = await _updateService.DownloadAndInstallUpdateAsync(_latestUpdate, progress, CancellationToken.None, stageProgress);
         UpdateStatusText = message;
 
         if (success)
@@ -1060,6 +1119,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _isInstallingUpdate = false;
         OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(IsInstallingUpdate));
     }
 
     public void CleanupOnQuit()

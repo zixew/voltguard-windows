@@ -6,6 +6,17 @@ using VoltGuard.Domain;
 
 namespace VoltGuard.Infrastructure;
 
+public enum UpdatePhase
+{
+    Idle,
+    Downloading,
+    Verifying,
+    Installing,
+    Completed
+}
+
+public sealed record UpdateProgressReport(UpdatePhase Phase, double Percent, string Detail);
+
 public sealed class WindowsUpdateService
 {
     private static readonly HttpClient MetadataHttp = CreateHttpClient(TimeSpan.FromSeconds(25));
@@ -90,7 +101,8 @@ public sealed class WindowsUpdateService
     public async Task<(bool Success, string Message)> DownloadAndInstallUpdateAsync(
         AppUpdateCheckResult update,
         IProgress<double>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IProgress<UpdateProgressReport>? stageProgress = null)
     {
         var targetExe = Environment.ProcessPath;
         var canSwapInPlace = !string.IsNullOrWhiteSpace(targetExe)
@@ -99,7 +111,7 @@ public sealed class WindowsUpdateService
             && IsDirectoryWritable(Path.GetDirectoryName(targetExe));
 
         if (canSwapInPlace)
-            return await DownloadAndSwapBinarySilentlyAsync(update.BinaryUrl!, update.BinarySha256!, targetExe!, update.LatestVersion, progress, ct);
+            return await DownloadAndSwapBinarySilentlyAsync(update.BinaryUrl!, update.BinarySha256!, targetExe!, update.LatestVersion, progress, ct, stageProgress);
 
         if (string.IsNullOrWhiteSpace(update.InstallerUrl) || string.IsNullOrWhiteSpace(update.ExpectedSha256))
             return (false, "Missing verified update package in manifest.");
@@ -110,12 +122,14 @@ public sealed class WindowsUpdateService
 
         try
         {
-            var verified = await DownloadAndVerifyAsync(update.InstallerUrl, update.ExpectedSha256, tempPath, progress, ct);
+            var verified = await DownloadAndVerifyAsync(update.InstallerUrl, update.ExpectedSha256, tempPath, progress, ct, stageProgress);
             if (!verified)
                 return (false, "Installer SHA-256 verification failed. Update aborted.");
 
+            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 35, "Staging silent installer..."));
             File.Move(tempPath, installerPath, overwrite: true);
             progress?.Report(100);
+            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 75, $"Launching v{update.LatestVersion} installer..."));
 
             using var proc = Process.Start(new ProcessStartInfo
             {
@@ -124,6 +138,7 @@ public sealed class WindowsUpdateService
                 UseShellExecute = true
             });
 
+            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Completed, 100, $"Applying VoltGuard v{update.LatestVersion} silently..."));
             return (true, $"Applying VoltGuard v{update.LatestVersion} silently...");
         }
         catch (Exception ex)
@@ -139,7 +154,8 @@ public sealed class WindowsUpdateService
         string targetExePath,
         string targetVersion,
         IProgress<double>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        IProgress<UpdateProgressReport>? stageProgress = null)
     {
         Directory.CreateDirectory(UpdatesDirectory);
         var stagedBinary = Path.Combine(UpdatesDirectory, $"VoltGuard-{targetVersion}.exe");
@@ -148,12 +164,14 @@ public sealed class WindowsUpdateService
 
         try
         {
-            var verified = await DownloadAndVerifyAsync(binaryUrl, expectedSha256, tempPath, progress, ct);
+            var verified = await DownloadAndVerifyAsync(binaryUrl, expectedSha256, tempPath, progress, ct, stageProgress);
             if (!verified)
                 return (false, "Update binary SHA-256 verification failed. Aborted.");
 
+            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 40, "Preparing in-place binary swap..."));
             File.Move(tempPath, stagedBinary, overwrite: true);
             progress?.Report(100);
+            stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Installing, 85, $"Applying VoltGuard v{targetVersion} & relaunching..."));
 
             // Hidden script waits for current PID to exit, replaces VoltGuard.exe in-place, and relaunches silently
             var pid = Environment.ProcessId;
@@ -197,8 +215,10 @@ public sealed class WindowsUpdateService
         string expectedSha256,
         string destinationTempPath,
         IProgress<double>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        IProgress<UpdateProgressReport>? stageProgress = null)
     {
+        stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Downloading, 1, "Connecting to release server..."));
         using var response = await DownloadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
 
@@ -216,9 +236,17 @@ public sealed class WindowsUpdateService
             await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
             totalRead += read;
             if (totalBytes > 0)
-                progress?.Report(Math.Clamp((double)totalRead / totalBytes * 100.0, 0, 100));
+            {
+                var pct = Math.Clamp((double)totalRead / totalBytes * 100.0, 0, 100);
+                progress?.Report(pct);
+                var mbRead = totalRead / (1024.0 * 1024.0);
+                var mbTotal = totalBytes / (1024.0 * 1024.0);
+                stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Downloading, pct, $"Downloading ({mbRead:F1} / {mbTotal:F1} MB)..."));
+            }
         }
 
+        stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Downloading, 100, "Download complete."));
+        stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Verifying, 15, "Verifying SHA-256 signature..."));
         await fileStream.FlushAsync(ct);
         fileStream.Position = 0;
         if (!AppcastManifest.VerifySha256Stream(fileStream, expectedSha256))
