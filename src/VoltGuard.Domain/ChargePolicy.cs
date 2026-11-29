@@ -38,6 +38,38 @@ public sealed record ProcessProfileRule(
     }
 }
 
+public enum CoachActionKind
+{
+    None,
+    RunCalibration,
+    ApplyBalancedLimit,
+    CoolDownTip
+}
+
+public sealed record BatteryHealthCoachAdvice(
+    CoachActionKind Action,
+    double HealthPercent,
+    int CycleCount
+);
+
+public static class BatteryHealthCoachEvaluator
+{
+    public static BatteryHealthCoachAdvice Evaluate(
+        BatteryTelemetry telemetry,
+        int limitPercent,
+        double maxTempCelsius,
+        bool hasRecentCalibration)
+    {
+        if (telemetry.HasBattery && telemetry.TemperatureCelsius >= maxTempCelsius && telemetry.TemperatureCelsius > 0)
+            return new BatteryHealthCoachAdvice(CoachActionKind.CoolDownTip, telemetry.HealthPercentage, telemetry.CycleCount);
+        if (limitPercent > 85)
+            return new BatteryHealthCoachAdvice(CoachActionKind.ApplyBalancedLimit, telemetry.HealthPercentage, telemetry.CycleCount);
+        if (!hasRecentCalibration && telemetry.CycleCount >= 80)
+            return new BatteryHealthCoachAdvice(CoachActionKind.RunCalibration, telemetry.HealthPercentage, telemetry.CycleCount);
+        return new BatteryHealthCoachAdvice(CoachActionKind.None, telemetry.HealthPercentage, telemetry.CycleCount);
+    }
+}
+
 public sealed record ChargePolicy(
     int ChargeLimitPercent,
     bool IsLimitEnabled,
@@ -114,5 +146,37 @@ public sealed record ChargePolicy(
                 return rule;
         }
         return null;
+    }
+}
+
+public enum CoachActionKind
+{
+    None,
+    RunCalibration,
+    ApplyBalancedLimit,
+    CoolDownTip
+}
+
+public sealed record BatteryHealthCoachAdvice(
+    CoachActionKind Action,
+    double HealthPercent,
+    int CycleCount
+);
+
+public static class BatteryHealthCoachEvaluator
+{
+    public static BatteryHealthCoachAdvice Evaluate(
+        BatteryTelemetry telemetry,
+        int limitPercent,
+        double maxTempCelsius,
+        bool hasRecentCalibration)
+    {
+        if (telemetry.HasBattery && telemetry.TemperatureCelsius >= maxTempCelsius && telemetry.TemperatureCelsius > 0)
+            return new BatteryHealthCoachAdvice(CoachActionKind.CoolDownTip, telemetry.HealthPercentage, telemetry.CycleCount);
+        if (limitPercent > 85)
+            return new BatteryHealthCoachAdvice(CoachActionKind.ApplyBalancedLimit, telemetry.HealthPercentage, telemetry.CycleCount);
+        if (!hasRecentCalibration && telemetry.CycleCount >= 80)
+            return new BatteryHealthCoachAdvice(CoachActionKind.RunCalibration, telemetry.HealthPercentage, telemetry.CycleCount);
+        return new BatteryHealthCoachAdvice(CoachActionKind.None, telemetry.HealthPercentage, telemetry.CycleCount);
     }
 }

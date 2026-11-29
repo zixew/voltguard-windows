@@ -22,6 +22,13 @@ public enum TrayIconStyle
     Shield
 }
 
+public enum BatteryColorStyle
+{
+    AdaptiveSpectrum,
+    ThermalReactive,
+    ThemeAccent
+}
+
 public sealed record AppSettings(
     int ChargeLimitPercent,
     bool IsLimitEnabled,
@@ -50,7 +57,16 @@ public sealed record AppSettings(
     bool TriggerWebhookOnThermal = false,
     string? ChargeOnWebhookUrl = null,
     bool HasCompletedOnboarding = false,
-    List<ProcessProfileRule>? ProcessProfiles = null
+    List<ProcessProfileRule>? ProcessProfiles = null,
+    BatteryColorStyle BatteryCellColorStyle = BatteryColorStyle.AdaptiveSpectrum,
+    bool UseCustomWallpaper = false,
+    string? CustomWallpaperPath = null,
+    double WallpaperScrimOpacity = 0.70,
+    double SurfaceOpacity = 0.94,
+    bool ManualDischarge = false,
+    bool AutoDischarge = false,
+    bool ClamshellDischarge = false,
+    bool StopChargingOnSleep = false
 )
 {
     public static AppSettings Default { get; } = new(

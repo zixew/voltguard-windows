@@ -114,6 +114,28 @@ public partial class MainWindow : Window
     private void OnOnboardingDesk80Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(80);
     private void OnOnboardingTravel100Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(100);
     private void OnOnboardingStorage60Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(60);
+    private void OnSetEnglishClick(object sender, RoutedEventArgs e) => _vm.IsIndonesian = false;
+    private void OnSetIndonesianClick(object sender, RoutedEventArgs e) => _vm.IsIndonesian = true;
+    private void OnQuitAppClick(object sender, RoutedEventArgs e) => System.Windows.Application.Current.Shutdown();
+    private async void OnRunDiagnosticsClick(object sender, RoutedEventArgs e) => await _vm.RunDiagnosticsSelfTestAsync();
+    private void OnCoachCalibrationClick(object sender, RoutedEventArgs e) => _vm.SelectedTabIndex = 3;
+    private void OnCoachBalancedClick(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(80);
+
+    private void OnChooseWallpaperClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "Images (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp"
+        };
+        if (dlg.ShowDialog() == true)
+            _vm.CustomWallpaperPath = dlg.FileName;
+    }
+
+    private void OnClearWallpaperClick(object sender, RoutedEventArgs e)
+    {
+        _vm.UseCustomWallpaper = false;
+        _vm.CustomWallpaperPath = string.Empty;
+    }
 
     private void OnExportCsvClick(object sender, RoutedEventArgs e)
     {

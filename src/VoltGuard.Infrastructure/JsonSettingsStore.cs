@@ -44,6 +44,9 @@ public sealed class JsonSettingsStore
         var cleanWebhook = string.IsNullOrWhiteSpace(s.WebhookUrl) ? null : s.WebhookUrl.Trim();
         var cleanChargeOnWebhook = string.IsNullOrWhiteSpace(s.ChargeOnWebhookUrl) ? null : s.ChargeOnWebhookUrl.Trim();
 
+        var scrim = s.WallpaperScrimOpacity is >= 0.2 and <= 0.95 ? s.WallpaperScrimOpacity : 0.70;
+        var surfaceOp = s.SurfaceOpacity is >= 0.5 and <= 1.0 ? s.SurfaceOpacity : 0.94;
+
         return s with
         {
             CornerRadius = radius,
@@ -54,7 +57,9 @@ public sealed class JsonSettingsStore
             Schedules = s.Schedules ?? AppSettings.Default.Schedules,
             WebhookUrl = cleanWebhook,
             ChargeOnWebhookUrl = cleanChargeOnWebhook,
-            ProcessProfiles = s.ProcessProfiles ?? AppSettings.Default.ProcessProfiles
+            ProcessProfiles = s.ProcessProfiles ?? AppSettings.Default.ProcessProfiles,
+            WallpaperScrimOpacity = scrim,
+            SurfaceOpacity = surfaceOp
         };
     }
 

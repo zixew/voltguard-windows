@@ -125,7 +125,28 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["InstallElevatedTask"] = "Enable Elevated OEM Bridge (Zero-UAC)",
         ["OnboardingTitle"] = "Welcome to VoltGuard 2.0",
         ["OnboardingSubtitle"] = "Choose your default protection profile and language. You can change these anytime.",
-        ["OnboardingFinish"] = "Start Protecting Battery"
+        ["OnboardingFinish"] = "Start Protecting Battery",
+        ["CoachTitle"] = "Battery Health Coach",
+        ["CoachRunCal"] = "Run Calibration",
+        ["CoachApplyBalanced"] = "Apply Balanced 80%",
+        ["LivePowerFlow"] = "Live Power Flow",
+        ["AdapterIn"] = "Adapter In",
+        ["SystemDraw"] = "System Draw",
+        ["BatteryNet"] = "Battery Net",
+        ["DiagTitle"] = "System Diagnostics",
+        ["DiagRunTest"] = "Run Self-Test",
+        ["CompatProfileTitle"] = "Windows Compatibility Profile",
+        ["InfoChargeGuard"] = "Monitors battery percentage and alerts you to unplug or applies OEM EC limit when supported.",
+        ["InfoSailing"] = "Lets battery drain from Limit down to Sailing Floor (e.g. 80% -> 75%) before recharging to avoid micro-cycles. Requires writable OEM EC or Smart-Plug.",
+        ["InfoThermal"] = "Switches Windows to Power Saver and pauses charge alerts when battery temperature exceeds your safe threshold.",
+        ["InfoDischarge"] = "Hardware forced discharge while plugged in is not exposed by Windows 10/11 battery drivers.",
+        ["WallpaperSection"] = "Workspace Background",
+        ["SolidTheme"] = "Solid Theme",
+        ["CustomImage"] = "Custom Image...",
+        ["ClearImage"] = "Clear",
+        ["BatteryStyleLabel"] = "Battery Cell Color Style",
+        ["MinimizeBtn"] = "Minimize",
+        ["QuitBtn"] = "Quit VoltGuard"
     };
 
     private static readonly Dictionary<string, string> Indonesian = new(StringComparer.Ordinal)
@@ -223,6 +244,27 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["InstallElevatedTask"] = "Aktifkan Jembatan OEM Bebas UAC (Scheduled Task)",
         ["OnboardingTitle"] = "Selamat Datang di VoltGuard 2.0",
         ["OnboardingSubtitle"] = "Pilih profil perlindungan awal dan bahasa Anda. Pengaturan ini dapat diubah kapan saja.",
-        ["OnboardingFinish"] = "Mulai Lindungi Baterai"
+        ["OnboardingFinish"] = "Mulai Lindungi Baterai",
+        ["CoachTitle"] = "Asisten Kesehatan Baterai",
+        ["CoachRunCal"] = "Jalankan Kalibrasi",
+        ["CoachApplyBalanced"] = "Pakai Balanced 80%",
+        ["LivePowerFlow"] = "Aliran Daya Langsung",
+        ["AdapterIn"] = "Adaptor Masuk",
+        ["SystemDraw"] = "Beban Sistem",
+        ["BatteryNet"] = "Arus Baterai",
+        ["DiagTitle"] = "Diagnostik Sistem",
+        ["DiagRunTest"] = "Jalankan Uji Mandiri",
+        ["CompatProfileTitle"] = "Profil Kompatibilitas Windows",
+        ["InfoChargeGuard"] = "Memantau persentase baterai dan memberi peringatan cabut charger atau menerapkan batas EC OEM jika didukung.",
+        ["InfoSailing"] = "Membiarkan baterai turun ke Batas Bawah Sailing (mis. 80% -> 75%) sebelum mengisi lagi agar awet. Butuh EC OEM tulis atau Smart-Plug.",
+        ["InfoThermal"] = "Mengalihkan Windows ke Power Saver saat suhu baterai melewati ambang batas aman.",
+        ["InfoDischarge"] = "Pengurasan paksa saat charger tercolok tidak disediakan oleh driver baterai Windows 10/11.",
+        ["WallpaperSection"] = "Latar Belakang Ruang Kerja",
+        ["SolidTheme"] = "Tema Solid",
+        ["CustomImage"] = "Gambar Kustom...",
+        ["ClearImage"] = "Hapus",
+        ["BatteryStyleLabel"] = "Gaya Warna Sel Baterai",
+        ["MinimizeBtn"] = "Perkecil",
+        ["QuitBtn"] = "Keluar VoltGuard"
     };
 }

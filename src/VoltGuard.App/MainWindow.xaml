@@ -87,6 +87,14 @@
                         </StackPanel>
                     </Button>
                     <Button Content="{Binding Loc[SidebarTopUp]}" Style="{DynamicResource SecondaryButtonStyle}" Click="OnTopUpClick" Margin="0,0,0,8"/>
+                    <UniformGrid Columns="2" Margin="0,0,0,6">
+                        <Button Content="EN" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,5" FontSize="11" Margin="0,0,3,0" Click="OnSetEnglishClick"/>
+                        <Button Content="ID" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,5" FontSize="11" Margin="3,0,0,0" Click="OnSetIndonesianClick"/>
+                    </UniformGrid>
+                    <UniformGrid Columns="2" Margin="0,0,0,6">
+                        <Button Content="{Binding Loc[MinimizeBtn]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="6,5" FontSize="11" Margin="0,0,3,0" Click="OnMinimizeWindowClick"/>
+                        <Button Content="{Binding Loc[QuitBtn]}" Style="{DynamicResource SecondaryButtonStyle}" Foreground="{DynamicResource DangerBrush}" Padding="6,5" FontSize="11" Margin="3,0,0,0" Click="OnQuitAppClick"/>
+                    </UniformGrid>
                     <TextBlock Text="{Binding CurrentVersionLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
                 </StackPanel>
 
@@ -265,6 +273,96 @@
                             </Border>
                         </UniformGrid>
 
+                        <!-- Live Power Flow 3-Box (macOS v2.0 Parity) -->
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding Loc[LivePowerFlow]}" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding VoltageText}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <UniformGrid Columns="3">
+                                    <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,6,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Loc[AdapterIn]}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding AdapterInWattsText}" FontSize="16" FontWeight="Bold" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="3,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Loc[SystemDraw]}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding SystemDrawWattsText}" FontSize="16" FontWeight="Bold" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="6,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Loc[BatteryNet]}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding BatteryNetWattsText}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Battery Health Coach Card (macOS v2.0 Parity) -->
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <DockPanel>
+                                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <Button Content="{Binding Loc[CoachRunCal]}" Style="{DynamicResource PrimaryButtonStyle}" Visibility="{Binding CoachShowCalibrationAction, Converter={StaticResource BoolToVis}}" Padding="10,5" FontSize="11" Margin="0,0,6,0" Click="OnCoachCalibrationClick"/>
+                                    <Button Content="{Binding Loc[CoachApplyBalanced]}" Style="{DynamicResource PrimaryButtonStyle}" Visibility="{Binding CoachShowBalancedAction, Converter={StaticResource BoolToVis}}" Padding="10,5" FontSize="11" Margin="0,0,6,0" Click="OnCoachBalancedClick"/>
+                                    <Button Content="{Binding Loc[ExportCsv]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Click="OnExportCsvClick"/>
+                                </WrapPanel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Loc[CoachTitle]}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                    <TextBlock Text="{Binding CoachMessageText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Battery Health Detail Grid (macOS v2.0 Parity) -->
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[BatteryHealth]}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <UniformGrid Columns="3">
+                                    <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="8" Padding="10" Margin="0,0,6,6">
+                                        <StackPanel>
+                                            <TextBlock Text="Cycles" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding CycleCountText}" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="8" Padding="10" Margin="3,0,3,6">
+                                        <StackPanel>
+                                            <TextBlock Text="Max Capacity" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding BatteryMaxCapMwhText}" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="8" Padding="10" Margin="6,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="Design" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding BatteryDesignCapMwhText}" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="8" Padding="10" Margin="0,0,6,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Current" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding BatteryCurrentMwhText}" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="8" Padding="10" Margin="3,0,3,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Wear" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding BatteryWearMwhText}" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="8" Padding="10" Margin="6,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Sailing Band" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock Text="{Binding SailingRangeText}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Metrics Grid: Health Gauge Ring + Recommended Profiles + Windows Power Plans -->
                         <UniformGrid Columns="3" Margin="0,0,0,14">
                             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,7,0">
@@ -324,21 +422,25 @@
                                     <Button Content="90% Extended" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnPreset90Click"/>
                                     <Button Content="100% Full" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,0,6" Click="OnPreset100Click"/>
                                 </WrapPanel>
-                                <CheckBox Content="{Binding Loc[EnableChargeGuard]}" IsChecked="{Binding IsLimitEnabled, Mode=TwoWay}" Margin="0,6,0,6"/>
+                                <CheckBox Content="{Binding Loc[EnableChargeGuard]}" ToolTip="{Binding Loc[InfoChargeGuard]}" IsChecked="{Binding IsLimitEnabled, Mode=TwoWay}" Margin="0,6,0,6"/>
                                 <CheckBox Content="{Binding Loc[SoundAlerts]}" IsChecked="{Binding EnableSoundAlerts, Mode=TwoWay}"/>
                             </StackPanel>
                         </Border>
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <CheckBox Content="{Binding Loc[SailingModeTitle]}"
-                                          IsChecked="{Binding EffectiveSailingChecked, Mode=TwoWay}"
-                                          IsEnabled="{Binding SupportsHardwareChargeLimit}"/>
+                                <DockPanel>
+                                    <TextBlock Text=" (?)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" ToolTip="{Binding Loc[InfoSailing]}" DockPanel.Dock="Right" VerticalAlignment="Center" Cursor="Help"/>
+                                    <CheckBox Content="{Binding Loc[SailingModeTitle]}"
+                                              ToolTip="{Binding Loc[InfoSailing]}"
+                                              IsChecked="{Binding EffectiveSailingChecked, Mode=TwoWay}"
+                                              IsEnabled="{Binding SupportsHardwareChargeLimit}"/>
+                                </DockPanel>
                                 <TextBlock Text="{Binding SailingCapabilityNote}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,6,0,8"/>
                                 <Button Content="{Binding RecommendedOemAppLabel}" Style="{DynamicResource SecondaryButtonStyle}" HorizontalAlignment="Left" Padding="10,5" FontSize="11" Margin="0,0,0,10" Click="OnOpenOemAppClick"/>
                                 <DockPanel Margin="0,2,0,0">
                                     <TextBlock Text="{Binding Loc[SailingHysteresis]}" Foreground="{DynamicResource TextMutedBrush}"/>
-                                    <TextBlock Text="{Binding SailingHysteresisPercent, StringFormat={}{0}%}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding SailingRangeText}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
                                 </DockPanel>
                                 <Slider Minimum="2" Maximum="15" Value="{Binding SailingHysteresisPercent, Mode=TwoWay}" IsEnabled="{Binding SupportsHardwareChargeLimit}" Margin="0,6,0,0"/>
                             </StackPanel>
@@ -346,7 +448,10 @@
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <CheckBox Content="{Binding Loc[ThermalGuardTitle]}" IsChecked="{Binding IsThermalGuardEnabled, Mode=TwoWay}"/>
+                                <DockPanel>
+                                    <TextBlock Text=" (?)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" ToolTip="{Binding Loc[InfoThermal]}" DockPanel.Dock="Right" VerticalAlignment="Center" Cursor="Help"/>
+                                    <CheckBox Content="{Binding Loc[ThermalGuardTitle]}" ToolTip="{Binding Loc[InfoThermal]}" IsChecked="{Binding IsThermalGuardEnabled, Mode=TwoWay}"/>
+                                </DockPanel>
                                 <DockPanel Margin="0,10,0,0">
                                     <TextBlock Text="{Binding Loc[MaxSafeTemp]}" Foreground="{DynamicResource TextMutedBrush}"/>
                                     <TextBlock Text="{Binding MaxTemperatureCelsius, StringFormat={}{0:F1} °C}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
@@ -631,6 +736,24 @@
                             </StackPanel>
                         </Border>
 
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Loc[WallpaperSection]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <WrapPanel Margin="0,0,0,10">
+                                    <Button Content="{Binding Loc[CustomImage]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnChooseWallpaperClick"/>
+                                    <Button Content="{Binding Loc[ClearImage]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnClearWallpaperClick"/>
+                                </WrapPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding Loc[BatteryStyleLabel]}" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <ComboBox SelectedValue="{Binding BatteryCellColorStyleName, Mode=TwoWay}" SelectedValuePath="Content" Width="175" HorizontalAlignment="Right">
+                                        <ComboBoxItem Content="AdaptiveSpectrum"/>
+                                        <ComboBoxItem Content="ThermalReactive"/>
+                                        <ComboBoxItem Content="ThemeAccent"/>
+                                    </ComboBox>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[TrayPopoverSection]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
@@ -695,6 +818,28 @@
                                                     <TextBlock Text="{Binding Source}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Width="65"/>
                                                     <TextBlock Text="{Binding State}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
                                                     <TextBlock Text="{Binding CapacityRemaining}" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding Loc[DiagTitle]}" FontSize="15" FontWeight="SemiBold"/>
+                                    <Button Content="{Binding Loc[DiagRunTest]}" DockPanel.Dock="Right" Style="{DynamicResource PrimaryButtonStyle}" Padding="10,5" FontSize="11" Click="OnRunDiagnosticsClick"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding DiagnosticsSummary}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding DiagnosticsResults}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
+                                                <DockPanel>
+                                                    <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
                                                 </DockPanel>
                                             </Border>
                                         </DataTemplate>

@@ -123,13 +123,13 @@ public sealed class OemChargeLimitAdapter
         };
     }
 
-    public (ChargeControlMode Mode, bool Applied, HardwareCapabilities Capabilities) TryApplyHardwareLimit(int limitPercent, bool enabled)
+    public (ChargeControlMode Mode, bool Applied, HardwareCapabilities Capabilities) TryApplyHardwareLimit(int limitPercent, bool enabled, bool forceSailingCutoff = false)
     {
         var vendor = DetectManufacturer();
         var model = DetectSystemModel();
         var family = ClassifyVendor(vendor);
         var target = enabled ? Math.Clamp(limitPercent, 50, 100) : 100;
-        var isCapActive = enabled && target < 100;
+        var isCapActive = enabled && (target < 100 || forceSailingCutoff);
         var accessDenied = false;
 
         switch (family)

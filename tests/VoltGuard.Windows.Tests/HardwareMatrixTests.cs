@@ -176,4 +176,21 @@ public class HardwareMatrixTests
         var none = ProcessProfileRule.FindMatchingRule(rules, ["notepad"]);
         Assert.Null(none);
     }
+
+    [Fact]
+    public void SailingModeAndHealthCoach_BehaveCorrectlyAcrossPositiveAndNegativeCases()
+    {
+        var policy = ChargePolicy.Default with { ChargeLimitPercent = 80, SailingHysteresisPercent = 5, IsSailingEnabled = true };
+        Assert.Equal(75, policy.SailingFloorPercent);
+
+        // Positive case: OEM EC supported, battery at 78% while holding -> SailingHold
+        var acBattery = BatteryTelemetry.Empty with { HasBattery = true, Percentage = 78, IsAcConnected = true, TemperatureCelsius = 32.0 };
+        Assert.Equal(GuardStatus.SailingHold, policy.EvaluateStatus(acBattery, isSailingHolding: true, CalibrationStage.Idle, supportsHardwareChargeLimit: true));
+
+        // Negative case: OEM EC unsupported (e.g. Acer Aspire A14-51M) -> falls back to ChargingAllowed, never claims SailingHold
+        Assert.Equal(GuardStatus.ChargingAllowed, policy.EvaluateStatus(acBattery, isSailingHolding: true, CalibrationStage.Idle, supportsHardwareChargeLimit: false));
+
+        var hot = acBattery with { TemperatureCelsius = 40.0 };
+        Assert.Equal(CoachActionKind.CoolDownTip, BatteryHealthCoachEvaluator.Evaluate(hot, 80, 38.0, true).Action);
+    }
 }
