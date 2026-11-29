@@ -20,7 +20,7 @@ public class ChargePolicyTests
     public void EvaluateStatus_ReturnsThermalPaused_WhenTempExceedsMax()
     {
         var policy = ChargePolicy.Default;
-        var telemetry = BatteryTelemetry.Empty with { Percentage = 60, IsAcConnected = true, TemperatureCelsius = 39.5 };
+        var telemetry = BatteryTelemetry.Empty with { Percentage = 60, IsAcConnected = true, TemperatureCelsius = 44.5 };
 
         var status = policy.EvaluateStatus(telemetry, isSailingHolding: false, CalibrationStage.Idle);
 
