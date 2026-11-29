@@ -934,8 +934,8 @@
                                 <CheckBox Content="{Binding Loc[AutoCheckUpdates]}" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" Margin="0,0,0,8"/>
                                 <CheckBox Content="{Binding Loc[AutoSilentUpdates]}" IsChecked="{Binding AutoInstallSilentUpdates, Mode=TwoWay}" Margin="0,0,0,12"/>
                                 <WrapPanel>
-                                    <Button Content="{Binding Loc[CheckForUpdates]}" Style="{DynamicResource SecondaryButtonStyle}" Click="OnCheckUpdatesClick" Margin="0,0,8,0"/>
-                                    <Button Content="{Binding Loc[UpdateSilentlyNow]}" Style="{DynamicResource PrimaryButtonStyle}" IsEnabled="{Binding CanInstallUpdate}" Click="OnInstallUpdateClick"/>
+                                    <Button Content="{Binding CheckUpdatesButtonText}" IsEnabled="{Binding CanCheckUpdates}" Style="{DynamicResource SecondaryButtonStyle}" Click="OnCheckUpdatesClick" Margin="0,0,8,0"/>
+                                    <Button Content="{Binding InstallUpdatesButtonText}" Style="{DynamicResource PrimaryButtonStyle}" IsEnabled="{Binding CanInstallUpdate}" Click="OnInstallUpdateClick"/>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>

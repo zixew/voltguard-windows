@@ -868,8 +868,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool CanInstallUpdate => _latestUpdate?.IsUpdateAvailable == true && !_isInstallingUpdate;
+    public bool CanCheckUpdates => !_isCheckingUpdates && !_isInstallingUpdate;
     public bool IsUpdateAvailable => _latestUpdate?.IsUpdateAvailable == true;
     public bool IsCheckingUpdates => _isCheckingUpdates;
+    public string CheckUpdatesButtonText => _isCheckingUpdates
+        ? (Loc.CurrentLanguage == AppLanguage.Indonesian ? "Memeriksa..." : "Checking...")
+        : Loc["CheckForUpdates"];
+    public string InstallUpdatesButtonText => _isInstallingUpdate
+        ? (Loc.CurrentLanguage == AppLanguage.Indonesian ? "Memperbarui..." : "Updating...")
+        : Loc["UpdateSilentlyNow"];
 
     public string BatteryLevelHeadline => _telemetry.HasBattery ? $"{_telemetry.Percentage}%" : "AC Only";
 
@@ -1045,6 +1052,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_isCheckingUpdates) return;
         _isCheckingUpdates = true;
         OnPropertyChanged(nameof(IsCheckingUpdates));
+        OnPropertyChanged(nameof(CanCheckUpdates));
+        OnPropertyChanged(nameof(CheckUpdatesButtonText));
         UpdateStatusText = "Checking VoltGuard Windows appcast...";
 
         var result = await _updateService.CheckForUpdatesAsync();
@@ -1057,6 +1066,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _isCheckingUpdates = false;
         OnPropertyChanged(nameof(IsCheckingUpdates));
+        OnPropertyChanged(nameof(CanCheckUpdates));
+        OnPropertyChanged(nameof(CheckUpdatesButtonText));
         OnPropertyChanged(nameof(CanInstallUpdate));
         OnPropertyChanged(nameof(IsUpdateAvailable));
     }
@@ -1154,6 +1165,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         DownloadPhaseLabel = "0%";
         InstallPhaseLabel = "Waiting";
         OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(CanCheckUpdates));
+        OnPropertyChanged(nameof(InstallUpdatesButtonText));
         OnPropertyChanged(nameof(IsInstallingUpdate));
         UpdateStatusText = $"Downloading VoltGuard v{_latestUpdate.LatestVersion} for silent update...";
 
@@ -1193,6 +1206,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _isInstallingUpdate = false;
         OnPropertyChanged(nameof(CanInstallUpdate));
+        OnPropertyChanged(nameof(CanCheckUpdates));
+        OnPropertyChanged(nameof(InstallUpdatesButtonText));
         OnPropertyChanged(nameof(IsInstallingUpdate));
     }
 
