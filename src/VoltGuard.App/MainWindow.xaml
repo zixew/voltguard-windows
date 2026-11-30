@@ -52,6 +52,9 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
+            <Image x:Name="WallpaperImage" Grid.Column="1" Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False"/>
+            <Border x:Name="WallpaperScrim" Grid.Column="1" Background="{DynamicResource BgBaseBrush}" Opacity="0.7" Visibility="Collapsed" IsHitTestVisible="False"/>
+
         <!-- macOS-style Sidebar Rail -->
         <Border Grid.Column="0" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="0,0,1,0" Padding="14">
             <DockPanel>
@@ -70,7 +73,7 @@
 
                     <!-- Live Sidebar Telemetry Pill -->
                     <Border Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10,7">
-                        <DockPanel>
+                        <DockPanel LastChildFill="False">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Margin="0,0,6,0"/>
                                 <TextBlock Text="{Binding BatteryLevelHeadline}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -218,7 +221,7 @@
             <TabItem>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                     <StackPanel MaxWidth="1100">
-                        <DockPanel Margin="0,0,0,4">
+                        <DockPanel LastChildFill="False" Margin="0,0,0,4">
                             <TextBlock Text="{Binding Loc[OverviewTitle]}" FontSize="24" FontWeight="Bold"/>
                             <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
                                 <Button Content="Live" Style="{DynamicResource SecondaryButtonStyle}" Padding="9,4" FontSize="11" Margin="0,0,4,0" Click="OnHistoryLiveClick"/>
@@ -756,6 +759,13 @@
                                     <Button Content="{Binding Loc[CustomImage]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnChooseWallpaperClick"/>
                                     <Button Content="{Binding Loc[ClearImage]}" Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnClearWallpaperClick"/>
                                 </WrapPanel>
+                                <TextBlock Text="{Binding WallpaperStatusText}" FontSize="12" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <DockPanel Margin="0,0,0,2" LastChildFill="False">
+                                    <TextBlock Text="{Binding Loc[DimBackground]}" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <TextBlock Text="{Binding WallpaperScrimOpacity, StringFormat={}{0:P0}}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" DockPanel.Dock="Right"/>
+                                </DockPanel>
+                                <Slider Minimum="0.2" Maximum="0.95" Value="{Binding WallpaperScrimOpacity, Mode=TwoWay}" Margin="0,4,0,6"/>
+                                <TextBlock Text="{Binding Loc[WallpaperHint]}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                 <DockPanel Margin="0,0,0,8">
                                     <TextBlock Text="{Binding Loc[BatteryStyleLabel]}" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                     <ComboBox SelectedValue="{Binding BatteryCellColorStyleName, Mode=TwoWay}" SelectedValuePath="Content" Width="175" HorizontalAlignment="Right">
@@ -817,7 +827,7 @@
                         </Border>
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,8">
+                                <DockPanel LastChildFill="False" Margin="0,0,0,8">
                                     <TextBlock Text="{Binding Loc[BatteryReportSection]}" FontSize="15" FontWeight="SemiBold"/>
                                     <Button Content="{Binding Loc[ScanBatteryReport]}" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Click="OnScanBatteryReportClick"/>
                                 </DockPanel>
@@ -826,7 +836,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
-                                                <DockPanel>
+                                                <DockPanel LastChildFill="False">
                                                     <TextBlock Text="{Binding StartTime}" FontSize="11" FontWeight="SemiBold" Width="105"/>
                                                     <TextBlock Text="{Binding Source}" FontSize="11" Foreground="{DynamicResource AccentBrush}" Width="65"/>
                                                     <TextBlock Text="{Binding State}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
@@ -841,7 +851,7 @@
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,8">
+                                <DockPanel LastChildFill="False" Margin="0,0,0,8">
                                     <TextBlock Text="{Binding Loc[DiagTitle]}" FontSize="15" FontWeight="SemiBold"/>
                                     <Button Content="{Binding RunDiagnosticsButtonText}" IsEnabled="{Binding CanRunDiagnostics}" DockPanel.Dock="Right" Style="{DynamicResource PrimaryButtonStyle}" Padding="10,5" FontSize="11" Click="OnRunDiagnosticsClick"/>
                                 </DockPanel>
@@ -850,7 +860,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
-                                                <DockPanel>
+                                                <DockPanel LastChildFill="False">
                                                     <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold"/>
                                                     <TextBlock Text="{Binding StatusText}" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"/>
                                                 </DockPanel>
@@ -885,9 +895,37 @@
                                         <ComboBoxItem Content="UI / UX"/>
                                         <ComboBoxItem Content="Feature Request"/>
                                     </ComboBox>
-                                    <TextBox Grid.Column="2" Text="{Binding SupportTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="Short summary"/>
+                                    <Grid Grid.Column="2">
+                                        <TextBox Text="{Binding SupportTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding Loc[SupportTitleHint]}"/>
+                                        <TextBlock Text="{Binding Loc[SupportTitleHint]}" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" Opacity="0.75">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SupportTitle}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
                                 </Grid>
-                                <TextBox Text="{Binding SupportDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Height="72" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,8" ToolTip="Detailed description"/>
+                                <Grid Margin="0,0,0,8">
+                                    <TextBox Text="{Binding SupportDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Height="72" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="{Binding Loc[SupportDescHint]}"/>
+                                    <TextBlock Text="{Binding Loc[SupportDescHint]}" IsHitTestVisible="False" Margin="12,9,12,0" VerticalAlignment="Top" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" Opacity="0.75">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SupportDescription}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
                                 <WrapPanel Margin="0,0,0,6">
                                     <Button Content="Attach Image / Video" Style="{DynamicResource SecondaryButtonStyle}" Click="OnAttachSupportMediaClick" Padding="12,6" FontSize="12" Margin="0,0,8,0"/>
                                     <Button Content="Clear" Style="{DynamicResource SecondaryButtonStyle}" Click="OnClearSupportMediaClick" Padding="10,6" FontSize="12" Margin="0,0,8,0"/>
@@ -918,7 +956,7 @@
                                     </Grid.ColumnDefinitions>
                                     <Border Grid.Column="0" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,0,6">
+                                            <DockPanel LastChildFill="False" Margin="0,0,0,6">
                                                 <TextBlock Text="1. Download Package" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                                 <TextBlock Text="{Binding DownloadPhaseLabel}" DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
                                             </DockPanel>
@@ -927,7 +965,7 @@
                                     </Border>
                                     <Border Grid.Column="2" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="10">
                                         <StackPanel>
-                                            <DockPanel Margin="0,0,0,6">
+                                            <DockPanel LastChildFill="False" Margin="0,0,0,6">
                                                 <TextBlock Text="2. Verify &amp; Install" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                                                 <TextBlock Text="{Binding InstallPhaseLabel}" DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="11" FontWeight="Bold" Foreground="#10B981"/>
                                             </DockPanel>

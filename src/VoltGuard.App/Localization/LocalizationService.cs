@@ -147,6 +147,10 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["SolidTheme"] = "Solid Theme",
         ["CustomImage"] = "Custom Image...",
         ["ClearImage"] = "Clear",
+        ["SupportTitleHint"] = "Short summary of the problem",
+        ["SupportDescHint"] = "What happened, and what did you expect? Attach a screenshot if you can.",
+        ["DimBackground"] = "Dim background",
+        ["WallpaperHint"] = "Changing the theme resets the custom background.",
         ["BatteryStyleLabel"] = "Battery Cell Color Style",
         ["MinimizeBtn"] = "Minimize",
         ["QuitBtn"] = "Quit VoltGuard"
@@ -269,6 +273,10 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["SolidTheme"] = "Tema Solid",
         ["CustomImage"] = "Gambar Kustom...",
         ["ClearImage"] = "Hapus",
+        ["SupportTitleHint"] = "Ringkasan singkat masalah",
+        ["SupportDescHint"] = "Apa yang terjadi, dan apa yang Anda harapkan? Lampirkan screenshot jika bisa.",
+        ["DimBackground"] = "Redupkan latar",
+        ["WallpaperHint"] = "Mengganti tema akan mereset latar kustom.",
         ["BatteryStyleLabel"] = "Gaya Warna Sel Baterai",
         ["MinimizeBtn"] = "Perkecil",
         ["QuitBtn"] = "Keluar VoltGuard"

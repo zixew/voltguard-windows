@@ -17,6 +17,50 @@ public partial class MainWindow : Window
         InitializeComponent();
         _vm = viewModel;
         DataContext = _vm;
+        _vm.PropertyChanged += OnViewModelPropertyChanged;
+        Loaded += (_, _) => ApplyWallpaper();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.UseCustomWallpaper)
+            or nameof(MainViewModel.CustomWallpaperPath)
+            or nameof(MainViewModel.WallpaperScrimOpacity))
+            ApplyWallpaper();
+    }
+
+    private void ApplyWallpaper()
+    {
+        var path = _vm.CustomWallpaperPath;
+        if (!_vm.UseCustomWallpaper || string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
+        {
+            WallpaperImage.Source = null;
+            WallpaperImage.Visibility = Visibility.Collapsed;
+            WallpaperScrim.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        try
+        {
+            var bmp = new System.Windows.Media.Imaging.BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri(path, UriKind.Absolute);
+            bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            bmp.DecodePixelWidth = 1920;
+            bmp.EndInit();
+            bmp.Freeze();
+            WallpaperImage.Source = bmp;
+            WallpaperScrim.Opacity = _vm.WallpaperScrimOpacity;
+            WallpaperImage.Visibility = Visibility.Visible;
+            WallpaperScrim.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            WallpaperImage.Source = null;
+            WallpaperImage.Visibility = Visibility.Collapsed;
+            WallpaperScrim.Visibility = Visibility.Collapsed;
+            _vm.ReportWallpaperError($"This image cannot be displayed: {ex.Message}", $"Gambar ini tidak bisa ditampilkan: {ex.Message}");
+        }
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -148,7 +192,7 @@ public partial class MainWindow : Window
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Filter = "Images (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp"
+            Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
         };
         if (dlg.ShowDialog() == true)
             _vm.SetCustomWallpaperFromFile(dlg.FileName);

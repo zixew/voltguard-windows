@@ -711,12 +711,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         catch { }
     }
 
+    private string _wallpaperStatusText = string.Empty;
+    public string WallpaperStatusText
+    {
+        get => _wallpaperStatusText;
+        private set { if (_wallpaperStatusText == value) return; _wallpaperStatusText = value; OnPropertyChanged(); }
+    }
+
+    public void ReportWallpaperError(string english, string indonesian) =>
+        WallpaperStatusText = IsIndonesian ? indonesian : english;
+
     public void SetCustomWallpaperFromFile(string sourcePath)
     {
-        if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath)) return;
+        WallpaperStatusText = string.Empty;
+        if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+        {
+            ReportWallpaperError("Image file not found.", "File gambar tidak ditemukan.");
+            return;
+        }
         try
         {
             Directory.CreateDirectory(WallpapersDirectory);
+            var sourceDir = Path.GetDirectoryName(Path.GetFullPath(sourcePath));
+            if (string.Equals(sourceDir, Path.GetFullPath(WallpapersDirectory), StringComparison.OrdinalIgnoreCase))
+                return;
             DeleteLocalWallpapers();
             var ext = Path.GetExtension(sourcePath);
             if (string.IsNullOrWhiteSpace(ext)) ext = ".png";
@@ -724,7 +742,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             File.Copy(sourcePath, destPath, overwrite: true);
             CustomWallpaperPath = destPath;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            ReportWallpaperError($"Could not save the image: {ex.Message}", $"Gagal menyimpan gambar: {ex.Message}");
+        }
     }
 
     public bool UseCustomWallpaper

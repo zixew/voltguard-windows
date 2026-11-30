@@ -16,7 +16,7 @@
             BorderThickness="1" CornerRadius="14" Padding="14">
         <StackPanel>
             <!-- Header -->
-            <DockPanel Margin="0,0,0,12">
+            <DockPanel LastChildFill="False" Margin="0,0,0,12">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <controls:BrandLogoView Width="26" Height="26" Margin="0,0,8,0"/>
                     <StackPanel VerticalAlignment="Center">
@@ -84,7 +84,7 @@
             </Border>
 
             <!-- Footer -->
-            <DockPanel>
+            <DockPanel LastChildFill="False">
                 <Button Content="{Binding Loc[PopoverToggleGuard]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" Click="OnToggleGuardClick"/>
                 <Button Content="{Binding Loc[PopoverQuit]}" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,6" FontSize="11" HorizontalAlignment="Right" Click="OnQuitClick"/>
             </DockPanel>
