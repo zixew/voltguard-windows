@@ -532,6 +532,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(GuardStatusTitle));
             OnPropertyChanged(nameof(CalibrationStageTitle));
+            OnPropertyChanged(nameof(ThermalCapabilityNote));
+            OnPropertyChanged(nameof(DeviceOsSummary));
         }
     }
 
