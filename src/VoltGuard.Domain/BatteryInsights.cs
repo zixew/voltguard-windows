@@ -82,6 +82,9 @@ public static class BatteryLifespanEstimator
 {
     public static BatteryLifespanEstimate Estimate(double healthPercent, int cycleCount)
     {
+        if (!double.IsFinite(healthPercent))
+            return new BatteryLifespanEstimate(null, null, false);
+
         var clampedHealth = Math.Clamp(BatteryTelemetry.SanitizeDouble(healthPercent, 100.0), 0.0, 100.0);
         if (clampedHealth <= 80.0)
             return new BatteryLifespanEstimate(0, 0, true);
