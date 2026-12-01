@@ -48,7 +48,7 @@ public partial class App : Application
             }
             else
             {
-                Console.WriteLine($"VoltGuard v{AppUpdateManifest.CurrentVersion} | Battery: {cliTelemetry.Percentage}% | Health: {cliTelemetry.HealthPercentage:F1}% | Limit: {cliSettings.ChargeLimitPercent}%");
+                Console.WriteLine($"VoltGuard v{VoltGuardReleaseInfo.CurrentVersion} | Battery: {cliTelemetry.Percentage}% | Health: {cliTelemetry.HealthPercentage:F1}% | Limit: {cliSettings.ChargeLimitPercent}%");
             }
             Shutdown(0);
             return;

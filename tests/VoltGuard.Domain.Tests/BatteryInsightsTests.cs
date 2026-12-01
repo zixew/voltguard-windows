@@ -79,7 +79,7 @@ public sealed class BatteryInsightsTests
         var json = CliStatusFormatter.FormatStatusJson(telemetry, settings, GuardStatus.Monitoring, lifespan);
         using var doc = System.Text.Json.JsonDocument.Parse(json);
         Assert.False(doc.RootElement.GetProperty("hasBattery").GetBoolean());
-        Assert.Equal(AppUpdateManifest.CurrentVersion, doc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(VoltGuardReleaseInfo.CurrentVersion, doc.RootElement.GetProperty("version").GetString());
         Assert.Equal(settings.ChargeLimitPercent, doc.RootElement.GetProperty("chargeLimitPercent").GetInt32());
     }
 }

@@ -35,8 +35,8 @@ public static class CliStatusFormatter
         BatteryLifespanEstimate lifespan)
     {
         var snapshot = new CliStatusSnapshot(
-            Version: AppUpdateManifest.CurrentVersion,
-            Build: AppUpdateManifest.CurrentBuild,
+            Version: VoltGuardReleaseInfo.CurrentVersion,
+            Build: VoltGuardReleaseInfo.CurrentBuild,
             HasBattery: telemetry.HasBattery,
             Percentage: telemetry.Percentage,
             IsAcConnected: telemetry.IsAcConnected,
