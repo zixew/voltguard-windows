@@ -76,7 +76,7 @@ public class ChargePolicyTests
     {
         var t = BatteryTelemetry.Empty with { DesignCapacityMwh = 0, FullChargeCapacityMwh = 0, TemperatureCelsius = 0 };
         Assert.Equal(100.0, t.HealthPercentage);
-        var status = ChargePolicy.Default.EvaluateStatus(t, isSailingHolding: false, calibrationStage: CalibrationStage.Idle, supportsHardwareLimit: false);
+        var status = ChargePolicy.Default.EvaluateStatus(t, isSailingHolding: false, calibrationStage: CalibrationStage.Idle, supportsHardwareChargeLimit: false);
         Assert.NotEqual(GuardStatus.ThermalPaused, status);
     }
 }
