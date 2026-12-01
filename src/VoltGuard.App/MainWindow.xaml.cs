@@ -217,4 +217,30 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() == true)
             _vm.ExportTelemetryCsv(dialog.FileName);
     }
+
+    private void OnExportReportClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "HTML Report (*.html)|*.html",
+            FileName = $"voltguard-health-report-{DateTime.Now:yyyyMMdd}.html",
+            DefaultExt = ".html"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            var path = _vm.ExportHealthReport(dialog.FileName);
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = path,
+                    UseShellExecute = true
+                });
+            }
+            catch
+            {
+                // Ignore shell launch error if headless or default browser unavailable.
+            }
+        }
+    }
 }

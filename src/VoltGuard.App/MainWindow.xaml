@@ -331,7 +331,14 @@
                         <!-- Battery Health Detail Grid (macOS v2.0 Parity) -->
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="{Binding Loc[BatteryHealth]}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding Loc[BatteryHealth]}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button Content="{Binding Loc[ExportReport]}" HorizontalAlignment="Right" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,4" FontSize="11" Click="OnExportReportClick"/>
+                                </Grid>
+                                <Border Background="#2A2112" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,10"
+                                        Visibility="{Binding IsUnderpoweredAdapterActive, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding Loc[UnderpoweredChargerBanner]}" Foreground="#FCD34D" FontSize="12" TextWrapping="Wrap"/>
+                                </Border>
                                 <UniformGrid Columns="3">
                                     <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="8" Padding="10" Margin="0,0,6,6">
                                         <StackPanel>
@@ -370,6 +377,12 @@
                                         </StackPanel>
                                     </Border>
                                 </UniformGrid>
+                                <Border Background="{DynamicResource BgCardAltBrush}" CornerRadius="8" Padding="10" Margin="0,8,0,0">
+                                    <Grid>
+                                        <TextBlock Text="{Binding Loc[LifespanLabel]}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding LifespanEstimateText}" HorizontalAlignment="Right" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                    </Grid>
+                                </Border>
                             </StackPanel>
                         </Border>
 

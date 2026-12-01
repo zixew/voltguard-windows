@@ -40,6 +40,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _topUpActive;
     private bool _isSailingHolding;
     private GuardStatus _lastNotifiedStatus = GuardStatus.Monitoring;
+    private readonly UnderpoweredChargerDetector _underpoweredDetector = new();
+    private bool _isUnderpoweredAdapterActive;
+    private BatteryLifespanEstimate _lifespanEstimate = BatteryLifespanEstimator.Estimate(100, 0);
     private int _selectedTabIndex;
     private string _energyFilter = "All";
     private string _newScheduleName = "Workday Desk";
@@ -613,6 +616,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         : "--";
 
     public string SailingRangeText => $"{_settings.SailingHysteresisPercent}% ({Math.Max(40, _settings.ChargeLimitPercent - _settings.SailingHysteresisPercent)}% - {_settings.ChargeLimitPercent}%)";
+
+    public bool IsUnderpoweredAdapterActive => _isUnderpoweredAdapterActive;
+
+    public string LifespanEstimateText
+    {
+        get
+        {
+            if (!_telemetry.HasBattery) return "--";
+            if (_lifespanEstimate.AlreadyBelowThreshold)
+                return IsIndonesian ? "Di bawah target 80%" : "Below 80% target";
+            if (_lifespanEstimate.EstimatedMonthsTo80 is int months && _lifespanEstimate.RemainingCyclesTo80 is int cycles)
+                return IsIndonesian ? $"~{months} bln ({cycles} siklus)" : $"~{months} mo ({cycles} cycles)";
+            return IsIndonesian ? "Mengumpulkan tren" : "Gathering trend";
+        }
+    }
 
     public string CoachMessageText => _coachAdvice.Action switch
     {
@@ -1214,6 +1232,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public string ExportTelemetryCsv(string destinationPath) => _historyStore.ExportCsv(destinationPath);
 
+    public string ExportHealthReport(string destinationPath)
+    {
+        var html = HealthReportFormatter.FormatPrintableHtml(
+            _capabilities.OemModel,
+            _telemetry,
+            _lifespanEstimate,
+            IsIndonesian);
+        File.WriteAllText(destinationPath, html);
+        return destinationPath;
+    }
+
     public void CompleteOnboardingCommand(int presetLimit)
     {
         ApplyLimitPreset(presetLimit);
@@ -1500,6 +1529,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         _coachAdvice = BatteryHealthCoachEvaluator.Evaluate(_telemetry, _settings.ChargeLimitPercent, _settings.MaxTemperatureCelsius, _calibration.Stage == CalibrationStage.Completed);
+        _lifespanEstimate = BatteryLifespanEstimator.Estimate(_telemetry.HealthPercentage, _telemetry.CycleCount);
+        var underpoweredStatus = _underpoweredDetector.Evaluate(_telemetry.IsAcConnected, _telemetry.PowerWatts, _guardStatus);
+        _isUnderpoweredAdapterActive = underpoweredStatus is UnderpoweredChargerStatus.AlertTriggered or UnderpoweredChargerStatus.AlertActive;
+        if (underpoweredStatus == UnderpoweredChargerStatus.AlertTriggered && telemetry.HasBattery)
+        {
+            var title = IsIndonesian ? "Adaptor Kurang Daya" : "Underpowered Charger";
+            var body = IsIndonesian
+                ? "Daya adaptor lebih kecil dari beban sistem. Baterai berkurang perlahan saat tercolok."
+                : "Charger wattage is lower than system load. Battery is draining slowly while plugged in.";
+            NotificationRequested?.Invoke(title, body);
+        }
 
         OnPropertyChanged(nameof(Telemetry));
         OnPropertyChanged(nameof(IsPowerFlowActive));
@@ -1524,6 +1564,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(BatteryDesignCapMwhText));
         OnPropertyChanged(nameof(BatteryWearMwhText));
         OnPropertyChanged(nameof(SailingRangeText));
+        OnPropertyChanged(nameof(IsUnderpoweredAdapterActive));
+        OnPropertyChanged(nameof(LifespanEstimateText));
         OnPropertyChanged(nameof(CoachMessageText));
         OnPropertyChanged(nameof(CoachShowCalibrationAction));
         OnPropertyChanged(nameof(CoachShowBalancedAction));
