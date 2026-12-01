@@ -5,6 +5,7 @@ using Xunit;
 
 namespace VoltGuard.Windows.Tests;
 
+[Collection("ViewModelState")]
 public class CapabilityGatingTests
 {
     private static MainViewModel NewVm() => new(

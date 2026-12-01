@@ -6,6 +6,10 @@ using Xunit;
 
 namespace VoltGuard.Windows.Tests;
 
+[CollectionDefinition("ViewModelState", DisableParallelization = true)]
+public class ViewModelStateCollection { }
+
+[Collection("ViewModelState")]
 public class WallpaperAndLayoutTests
 {
     private static readonly byte[] OnePixelPng = Convert.FromBase64String(
