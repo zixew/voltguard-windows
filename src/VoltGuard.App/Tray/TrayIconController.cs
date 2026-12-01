@@ -167,54 +167,47 @@ public sealed class TrayIconController : IDisposable
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.Clear(Color.Transparent);
 
-        // Bright Porcelain-Mint rounded badge (#F7FDFA -> #D7F3E9) with #ADE0CD border
+        // Bright Ice-Sky rounded badge (#F0F9FF -> #C9E9FE) with #7DD3FC border
         var badgeRect = new RectangleF(0.5f, 0.5f, size - 1f, size - 1f);
         using var badgePath = CreateRoundedRectPath(badgeRect.X, badgeRect.Y, badgeRect.Width, badgeRect.Height, 8f);
         using var badgeBrush = new LinearGradientBrush(
             new PointF(0, 0),
             new PointF(size, size),
-            Color.FromArgb(0xF7, 0xFD, 0xFA),
-            Color.FromArgb(0xD7, 0xF3, 0xE9));
+            Color.FromArgb(0xF0, 0xF9, 0xFF),
+            Color.FromArgb(0xC9, 0xE9, 0xFE));
         g.FillPath(badgeBrush, badgePath);
 
-        using var borderPen = new Pen(Color.FromArgb(0xAD, 0xE0, 0xCD), 1f);
+        using var borderPen = new Pen(Color.FromArgb(0x7D, 0xD3, 0xFC), 1f);
         g.DrawPath(borderPen, badgePath);
 
-        // 80% Guard Ring (#3310B981 track + #0EA575 arc)
-        using var trackPen = new Pen(Color.FromArgb(0x33, 0x10, 0xB9, 0x81), 2.0f);
-        g.DrawEllipse(trackPen, 4.5f, 4.5f, 23f, 23f);
-
-        using var arcPen = new Pen(Color.FromArgb(0x0E, 0xA5, 0x75), 2.0f)
+        // Unified Prism Shield (#0284C7 -> #3898EC)
+        using var shieldPath = new GraphicsPath();
+        shieldPath.AddLines(new PointF[]
         {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round
-        };
-        g.DrawArc(arcPen, 4.5f, 4.5f, 23f, 23f, -90f, 250f);
+            new(16f, 5.5f),
+            new(24.8f, 9.4f),
+            new(23.6f, 17.6f),
+            new(16f, 26.5f),
+            new(8.4f, 17.6f),
+            new(7.2f, 9.4f)
+        });
+        shieldPath.CloseFigure();
+        using var shieldBrush = new LinearGradientBrush(
+            new PointF(7f, 5.5f),
+            new PointF(25f, 26.5f),
+            Color.FromArgb(0x02, 0x84, 0xC7),
+            Color.FromArgb(0x38, 0x98, 0xEC));
+        g.FillPath(shieldBrush, shieldPath);
 
-        // Battery terminal
-        using var terminalBrush = new SolidBrush(Color.FromArgb(0x0E, 0xA5, 0x75));
-        using var terminalPath = CreateRoundedRectPath(13.8f, 7.2f, 4.4f, 1.6f, 0.7f);
-        g.FillPath(terminalBrush, terminalPath);
-
-        // Emerald-Cyan battery core (#10B981 -> #06B6D4)
-        var coreRect = new RectangleF(10.5f, 9.3f, 11.0f, 14.4f);
-        using var corePath = CreateRoundedRectPath(coreRect.X, coreRect.Y, coreRect.Width, coreRect.Height, 2.8f);
-        using var coreBrush = new LinearGradientBrush(
-            new PointF(coreRect.Left, coreRect.Top),
-            new PointF(coreRect.Right, coreRect.Bottom),
-            Color.FromArgb(0x10, 0xB9, 0x81),
-            Color.FromArgb(0x06, 0xB6, 0xD4));
-        g.FillPath(coreBrush, corePath);
-
-        // Crisp white V-bolt (#FFFFFF)
+        // Crisp white bolt (#FFFFFF)
         PointF[] boltPoints =
         [
-            new(17.4f, 11.9f),
-            new(13.4f, 16.6f),
-            new(16.0f, 16.6f),
-            new(14.8f, 21.1f),
-            new(18.8f, 16.1f),
-            new(16.2f, 16.1f)
+            new(17.5f, 10.8f),
+            new(13.0f, 16.8f),
+            new(16.0f, 16.8f),
+            new(14.6f, 22.0f),
+            new(19.0f, 16.0f),
+            new(16.1f, 16.0f)
         ];
         using var boltBrush = new SolidBrush(Color.White);
         g.FillPolygon(boltBrush, boltPoints);
