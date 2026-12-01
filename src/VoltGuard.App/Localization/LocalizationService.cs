@@ -153,7 +153,17 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["WallpaperHint"] = "Changing the theme resets the custom background.",
         ["BatteryStyleLabel"] = "Battery Cell Color Style",
         ["MinimizeBtn"] = "Minimize",
-        ["QuitBtn"] = "Quit VoltGuard"
+        ["QuitBtn"] = "Quit VoltGuard",
+        ["HistoryLive"] = "Live",
+        ["Preset60"] = "60% Storage",
+        ["Preset70"] = "70% Cool Desk",
+        ["Preset80"] = "80% Daily Cap",
+        ["Preset90"] = "90% Extended",
+        ["Preset100"] = "100% Full",
+        ["EndProcessBtn"] = "End",
+        ["RemoveBtn"] = "Remove",
+        ["AttachMediaBtn"] = "Attach Image / Video",
+        ["ClearBtn"] = "Clear"
     };
 
     private static readonly Dictionary<string, string> Indonesian = new(StringComparer.Ordinal)
@@ -279,6 +289,16 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["WallpaperHint"] = "Mengganti tema akan mereset latar kustom.",
         ["BatteryStyleLabel"] = "Gaya Warna Sel Baterai",
         ["MinimizeBtn"] = "Perkecil",
-        ["QuitBtn"] = "Keluar VoltGuard"
+        ["QuitBtn"] = "Keluar VoltGuard",
+        ["HistoryLive"] = "Langsung",
+        ["Preset60"] = "60% Simpan",
+        ["Preset70"] = "70% Meja Dingin",
+        ["Preset80"] = "80% Harian",
+        ["Preset90"] = "90% Ekstra",
+        ["Preset100"] = "100% Penuh",
+        ["EndProcessBtn"] = "Tutup",
+        ["RemoveBtn"] = "Hapus",
+        ["AttachMediaBtn"] = "Lampirkan Gambar / Video",
+        ["ClearBtn"] = "Bersihkan"
     };
 }
