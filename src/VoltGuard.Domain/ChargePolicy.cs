@@ -104,7 +104,7 @@ public sealed record ChargePolicy(
         foreach (var rule in rules)
         {
             if (!rule.IsEnabled) continue;
-            if (!rule.Days.Contains(currentDay)) continue;
+            if (rule.Days is null || !rule.Days.Contains(currentDay)) continue;
 
             var delta = (currentTime.ToTimeSpan() - rule.TriggerTime.ToTimeSpan()).Duration();
             if (delta > TimeSpan.FromHours(12))

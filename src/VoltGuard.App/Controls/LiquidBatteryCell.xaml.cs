@@ -100,7 +100,7 @@ public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
 
     private void UpdateTimerState()
     {
-        if (!IsVisible)
+        if (!IsVisible || !SystemParameters.ClientAreaAnimation)
         {
             _waveTimer.Stop();
             return;

@@ -56,6 +56,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private string _installPhaseLabel = "Waiting";
     private string _supportCategory = "Bug / Defect";
     private string _supportTitle = string.Empty;
+    private string _supportContactEmail = string.Empty;
     private string _supportDescription = string.Empty;
     private string _supportStatusText = string.Empty;
     private readonly List<string> _supportAttachmentPaths = new();
@@ -65,7 +66,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _disposed;
     private string _historyWindowMode = "Live";
     private BatteryReportSummary? _batteryReport;
-    private string _batteryReportStatusText = "Click Scan Battery Report to inspect Windows powercfg data.";
+    private string _batteryReportStatusText = "Click Scan Battery Report to inspect Windows battery history.";
     private bool _isScanningReport;
     private readonly ScheduledTaskService _scheduledTaskService = new();
     private string _elevatedTaskStatusText = string.Empty;
@@ -130,8 +131,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         foreach (var prof in _settings.ProcessProfiles ?? [])
             ProcessProfiles.Add(prof);
         _elevatedTaskStatusText = _scheduledTaskService.IsElevatedTaskInstalled()
-            ? "Elevated OEM Bridge active (Zero-UAC on logon)."
-            : "Standard User mode (click below to install zero-UAC OEM Bridge).";
+            ? (IsIndonesian ? "Kontrol hardware latar belakang aktif." : "Background hardware control active.")
+            : (IsIndonesian ? "Mode pengguna standar (klik di bawah untuk aktifkan kontrol latar belakang)." : "Standard User mode (click below to enable background hardware control).");
 
         _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _saveDebounceTimer.Tick += OnSaveDebounceTick;
@@ -177,6 +178,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ScheduleDebouncedSaveAndApply();
             OnPropertyChanged();
             OnPropertyChanged(nameof(LimitSummaryText));
+            NotifyLimitHighlightTags();
         }
     }
 
@@ -203,6 +205,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             SaveAndApplyPolicy();
             OnPropertyChanged();
             OnPropertyChanged(nameof(EffectiveSailingChecked));
+            NotifyLimitHighlightTags();
         }
     }
 
@@ -441,9 +444,45 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
     private bool _lastHasBattery = true;
     public string SailingCapabilityNote => SupportsHardwareChargeLimit
-        ? "Hardware EC limit active: pauses charging until battery drops below hysteresis floor."
-        : "Disabled on this laptop: firmware/WMI does not expose writable charge-cut control. Use your OEM app (e.g. Acer Care Center / Sense) for 80% EC cutoff.";
-    public string AdminPrivilegeLabel => IsRunningAsAdmin ? "Administrator (OEM hardware ready)" : "Standard User (click to elevate for OEM BIOS/WMI)";
+        ? $"{DeviceOsSummary} — {(IsIndonesian ? "Batas cas hardware aktif: menjeda pengisian hingga baterai turun di bawah batas istirahat." : "Hardware charge limit active: pauses charging until battery drops below the rest floor.")}"
+        : $"{DeviceOsSummary} — {(IsIndonesian ? $"Tidak tersedia di laptop ini: firmware tidak menyediakan kontrol pemutus cas. Gunakan aplikasi bawaan ({_oemAdapter.GetRecommendedOemAppName()}) untuk batas cas 80%." : $"Disabled on this laptop: firmware does not expose writable charge-cut control. Use your OEM app ({_oemAdapter.GetRecommendedOemAppName()}) for 80% hardware cutoff.")}";
+    public string BypassCapabilitySummary => SupportsHardwareChargeLimit
+        ? (IsIndonesian
+            ? $"{DeviceOsSummary} — Bypass / Power Guard aktif: pengisian berhenti di batas yang dipilih agar daya adaptor langsung ke sistem."
+            : $"{DeviceOsSummary} — Bypass / Power Guard active: charging stops at your selected limit so AC power feeds the system directly.")
+        : (IsIndonesian
+            ? $"{DeviceOsSummary} — Mode Peringatan Universal: Windows tidak menyediakan pemutus cas atau pengurasan otomatis. VoltGuard memantau suhu, daya, dan memberi peringatan cabut charger."
+            : $"{DeviceOsSummary} — Universal Alert Mode: Windows does not expose hardware charge-cut or forced discharge. VoltGuard monitors thermal, power flow, and alerts you to unplug.");
+    public string AdminPrivilegeLabel => IsRunningAsAdmin ? "Administrator (hardware control ready)" : "Standard User (click to elevate for hardware control)";
+
+    public string TierTravelTag => !TopUpActive && ChargeLimitPercent == 100 && !IsSailingEnabled ? "Active" : "";
+    public string TierBalancedTag => !TopUpActive && ChargeLimitPercent == 80 ? "Active" : "";
+    public string TierDeskTag => !TopUpActive && ChargeLimitPercent == 75 ? "Active" : "";
+    public string TierMaxLifespanTag => !TopUpActive && ChargeLimitPercent == 60 ? "Active" : "";
+    public string Preset60Tag => !TopUpActive && ChargeLimitPercent == 60 ? "Active" : "";
+    public string Preset70Tag => !TopUpActive && ChargeLimitPercent == 70 ? "Active" : "";
+    public string Preset80Tag => !TopUpActive && ChargeLimitPercent == 80 ? "Active" : "";
+    public string Preset90Tag => !TopUpActive && ChargeLimitPercent == 90 ? "Active" : "";
+    public string Preset100Tag => !TopUpActive && ChargeLimitPercent == 100 ? "Active" : "";
+    public string ThemeObsidianTag => _settings.Theme == AppThemeMode.ObsidianSlate ? "Active" : "";
+    public string ThemePaperTag => _settings.Theme == AppThemeMode.PaperLight ? "Active" : "";
+    public string ThemeNordicTag => _settings.Theme == AppThemeMode.NordicMist ? "Active" : "";
+    public string ThemeAmberTag => _settings.Theme == AppThemeMode.MidnightAmber ? "Active" : "";
+    public string LangEnglishTag => !IsIndonesian ? "Active" : "";
+    public string LangIndonesianTag => IsIndonesian ? "Active" : "";
+
+    private void NotifyLimitHighlightTags()
+    {
+        OnPropertyChanged(nameof(TierTravelTag));
+        OnPropertyChanged(nameof(TierBalancedTag));
+        OnPropertyChanged(nameof(TierDeskTag));
+        OnPropertyChanged(nameof(TierMaxLifespanTag));
+        OnPropertyChanged(nameof(Preset60Tag));
+        OnPropertyChanged(nameof(Preset70Tag));
+        OnPropertyChanged(nameof(Preset80Tag));
+        OnPropertyChanged(nameof(Preset90Tag));
+        OnPropertyChanged(nameof(Preset100Tag));
+    }
 
     public AppThemeMode SelectedTheme
     {
@@ -467,6 +506,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(CustomWallpaperPath));
             OnPropertyChanged(nameof(SelectedThemeLabel));
             OnPropertyChanged(nameof(AccentHex));
+            OnPropertyChanged(nameof(ThemeObsidianTag));
+            OnPropertyChanged(nameof(ThemePaperTag));
+            OnPropertyChanged(nameof(ThemeNordicTag));
+            OnPropertyChanged(nameof(ThemeAmberTag));
         }
     }
 
@@ -534,6 +577,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(CalibrationStageTitle));
             OnPropertyChanged(nameof(ThermalCapabilityNote));
             OnPropertyChanged(nameof(DeviceOsSummary));
+            OnPropertyChanged(nameof(SailingCapabilityNote));
+            OnPropertyChanged(nameof(BypassCapabilitySummary));
+            OnPropertyChanged(nameof(LangEnglishTag));
+            OnPropertyChanged(nameof(LangIndonesianTag));
         }
     }
 
@@ -786,7 +833,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public string OsVersionLabel => $"Windows {Environment.OSVersion.Version.Major}.{Environment.OSVersion.Version.Build} (x64)";
-    public string BackendModeLabel => SupportsHardwareChargeLimit ? "OEM EC / WMI Write Active" : "Universal Power Guard (Read-Only EC)";
+    public string BackendModeLabel => SupportsHardwareChargeLimit ? "Hardware Charge Limit Active" : "Universal Power Guard (Alert Mode)";
     public string DiagnosticsSummary => _diagnosticsSummary;
     public bool IsRunningDiagnostics => _isRunningDiagnostics;
     public bool CanRunDiagnostics => !_isRunningDiagnostics;
@@ -807,12 +854,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         var checks = new List<DiagnosticCheckItem>
         {
-            new("Windows Battery WMI / IOCTL", _telemetry.HasBattery, _telemetry.HasBattery ? "OK" : "AC Only"),
+            new("Battery Status Sensor", _telemetry.HasBattery, _telemetry.HasBattery ? "OK" : "AC Only"),
             new("Thermal Zone Sensor", _telemetry.TemperatureCelsius > 0, _telemetry.TemperatureCelsius > 0 ? $"{_telemetry.TemperatureCelsius:F1} °C" : "Estimated"),
-            new("OEM EC Charge Cut", SupportsHardwareChargeLimit, SupportsHardwareChargeLimit ? "Writable" : "Not Exposed"),
-            new("Power Plan Service (powrprof)", true, "OK"),
+            new("Hardware Charge Limit", SupportsHardwareChargeLimit, SupportsHardwareChargeLimit ? "Supported" : "Not Exposed"),
+            new("Power Plan Service", true, "OK"),
             new("Process Energy Monitor", true, "OK"),
-            new("Sleep Control (ExecutionState)", true, "OK"),
+            new("Sleep Prevention", true, "OK"),
             new("Launch at Startup Registry", _startupService.IsEnabled(), _startupService.IsEnabled() ? "Enabled" : "Off"),
             new("Appcast Auto-Update Feed", true, "HTTPS Ready")
         };
@@ -898,6 +945,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _isSubmittingSupport;
     public string SupportCategory { get => _supportCategory; set { _supportCategory = value; OnPropertyChanged(); } }
     public string SupportTitle { get => _supportTitle; set { _supportTitle = value; OnPropertyChanged(); } }
+    public string SupportContactEmail { get => _supportContactEmail; set { _supportContactEmail = value; OnPropertyChanged(); } }
     public string SupportDescription { get => _supportDescription; set { _supportDescription = value; OnPropertyChanged(); } }
     public string SupportStatusText { get => _supportStatusText; private set { _supportStatusText = value; OnPropertyChanged(); } }
     public bool CanSubmitSupport => !_isSubmittingSupport;
@@ -909,7 +957,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         _supportAttachmentPaths.Clear();
         _supportAttachmentPaths.AddRange(paths.Take(3));
-        SupportStatusText = $"{_supportAttachmentPaths.Count} attachment(s) ready.";
+        SupportStatusText = IsIndonesian
+            ? $"{_supportAttachmentPaths.Count} lampiran siap."
+            : $"{_supportAttachmentPaths.Count} attachment(s) ready.";
     }
 
     public void ClearSupportAttachments()
@@ -923,16 +973,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_isSubmittingSupport) return;
         if (string.IsNullOrWhiteSpace(SupportTitle) || string.IsNullOrWhiteSpace(SupportDescription))
         {
-            SupportStatusText = "Please enter both a summary and detailed description.";
+            SupportStatusText = IsIndonesian
+                ? "Harap isi ringkasan dan deskripsi masalah."
+                : "Please enter both a summary and detailed description.";
             return;
         }
         _isSubmittingSupport = true;
         OnPropertyChanged(nameof(CanSubmitSupport));
         OnPropertyChanged(nameof(SubmitSupportButtonText));
-        SupportStatusText = "Uploading support ticket...";
+        SupportStatusText = IsIndonesian ? "Mengirim tiket support..." : "Uploading support ticket...";
         try
         {
-            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+            using var handler = new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false };
+            using var http = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(25) };
             var attachments = _supportAttachmentPaths.Where(System.IO.File.Exists).Select(p =>
             {
                 var ext = System.IO.Path.GetExtension(p).ToLowerInvariant();
@@ -951,6 +1004,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 category = SupportCategory,
                 appVersion = $"v{VoltGuardReleaseInfo.CurrentVersion} ({VoltGuardReleaseInfo.CurrentBuild})",
                 deviceModel = Environment.MachineName,
+                contactEmail = string.IsNullOrWhiteSpace(SupportContactEmail) ? null : SupportContactEmail.Trim(),
                 title = SupportTitle.Trim(),
                 description = SupportDescription.Trim(),
                 diagnostics = $"{OsVersionLabel} | Battery {_telemetry.Percentage}% | Thermal {_telemetry.TemperatureCelsius:F1}C",
@@ -963,19 +1017,24 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 using var doc = System.Text.Json.JsonDocument.Parse(body);
                 var tid = doc.RootElement.TryGetProperty("ticketId", out var idEl) ? idEl.GetString() : "Submitted";
-                SupportStatusText = $"Ticket {tid} submitted! Track it at voltguard-mocha.vercel.app/#support.";
+                SupportStatusText = IsIndonesian
+                    ? $"Tiket {tid} terkirim! Pantau di voltguard-mocha.vercel.app/#support."
+                    : $"Ticket {tid} submitted! Track it at voltguard-mocha.vercel.app/#support.";
                 SupportTitle = string.Empty;
+                SupportContactEmail = string.Empty;
                 SupportDescription = string.Empty;
                 _supportAttachmentPaths.Clear();
             }
             else
             {
-                SupportStatusText = $"Submit failed (HTTP {(int)resp.StatusCode}).";
+                SupportStatusText = IsIndonesian
+                    ? $"Gagal mengirim (HTTP {(int)resp.StatusCode})."
+                    : $"Submit failed (HTTP {(int)resp.StatusCode}).";
             }
         }
         catch (Exception ex)
         {
-            SupportStatusText = $"Error: {ex.Message}";
+            SupportStatusText = IsIndonesian ? $"Gagal: {ex.Message}" : $"Error: {ex.Message}";
         }
         finally
         {
@@ -1208,15 +1267,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsCheckingUpdates));
         OnPropertyChanged(nameof(CanCheckUpdates));
         OnPropertyChanged(nameof(CheckUpdatesButtonText));
-        UpdateStatusText = "Checking VoltGuard Windows appcast...";
+        UpdateStatusText = IsIndonesian ? "Memeriksa pembaruan VoltGuard..." : "Checking for VoltGuard updates...";
 
         var result = await _updateService.CheckForUpdatesAsync();
         _latestUpdate = result;
         RefreshChangelogList();
 
         UpdateStatusText = result.IsUpdateAvailable
-            ? $"Update available: v{result.LatestVersion} (Build {result.LatestBuild}) • Published {result.PublishedAt}"
-            : $"You are up to date (v{result.CurrentVersion}).";
+            ? (IsIndonesian
+                ? $"Pembaruan tersedia: v{result.LatestVersion} (Build {result.LatestBuild}) • Dirilis {result.PublishedAt}"
+                : $"Update available: v{result.LatestVersion} (Build {result.LatestBuild}) • Published {result.PublishedAt}")
+            : (IsIndonesian
+                ? $"Anda sudah menggunakan versi terbaru (v{result.CurrentVersion})."
+                : $"You are up to date (v{result.CurrentVersion}).");
 
         _isCheckingUpdates = false;
         OnPropertyChanged(nameof(IsCheckingUpdates));
@@ -1230,7 +1293,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (_isScanningReport) return;
         IsScanningReport = true;
-        BatteryReportStatusText = "Running powercfg /batteryreport...";
+        BatteryReportStatusText = IsIndonesian ? "Membuat laporan baterai Windows..." : "Generating Windows battery report...";
         var summary = await _reportService.GenerateAndParseAsync();
         _batteryReport = summary;
         BatteryReportStatusText = summary.Success
@@ -1253,9 +1316,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         return destinationPath;
     }
 
-    public void CompleteOnboardingCommand(int presetLimit)
+    public void CompleteOnboardingCommand(BatteryProfileTier tier)
     {
-        ApplyLimitPreset(presetLimit);
+        ApplyProfileTier(tier);
         _settings = _settings with { HasCompletedOnboarding = true };
         _settingsStore.Save(_settings);
         OnPropertyChanged(nameof(ShowOnboarding));
@@ -1314,12 +1377,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         DownloadProgress = 0;
         InstallProgress = 0;
         DownloadPhaseLabel = "0%";
-        InstallPhaseLabel = "Waiting";
+        InstallPhaseLabel = IsIndonesian ? "Menunggu" : "Waiting";
         OnPropertyChanged(nameof(CanInstallUpdate));
         OnPropertyChanged(nameof(CanCheckUpdates));
         OnPropertyChanged(nameof(InstallUpdatesButtonText));
         OnPropertyChanged(nameof(IsInstallingUpdate));
-        UpdateStatusText = $"Downloading VoltGuard v{_latestUpdate.LatestVersion} for silent update...";
+        UpdateStatusText = IsIndonesian
+            ? $"Mengunduh VoltGuard v{_latestUpdate.LatestVersion}..."
+            : $"Downloading VoltGuard v{_latestUpdate.LatestVersion} for silent update...";
 
         var progress = new Progress<double>(pct => UpdateProgress = pct);
         var stageProgress = new Progress<UpdateProgressReport>(report =>
@@ -1365,7 +1430,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public void CleanupOnQuit()
     {
         _timer.Stop();
-        _saveDebounceTimer.Stop();
+        if (_saveDebounceTimer.IsEnabled)
+        {
+            _saveDebounceTimer.Stop();
+            _settingsStore.Save(_settings);
+        }
         _historyStore.Save();
         _sleepControl.Dispose();
         if (_settings.RestoreOnQuit)
@@ -1525,13 +1594,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (_guardStatus == GuardStatus.ThermalPaused)
             {
-                NotificationRequested?.Invoke("VoltGuard Thermal Guard", $"Battery reached {_telemetry.TemperatureCelsius:F1} °C. Switching to Power Saver.");
+                NotificationRequested?.Invoke(
+                    IsIndonesian ? "Penjaga Suhu VoltGuard" : "VoltGuard Thermal Guard",
+                    IsIndonesian
+                        ? $"Baterai mencapai {_telemetry.TemperatureCelsius:F1} °C. Beralih ke Power Saver."
+                        : $"Battery reached {_telemetry.TemperatureCelsius:F1} °C. Switching to Power Saver.");
                 if (_settings.EnableSoundAlerts)
                     try { SystemSounds.Exclamation.Play(); } catch { }
             }
             else if (_guardStatus == GuardStatus.LimitReachedPaused)
             {
-                NotificationRequested?.Invoke("VoltGuard Charge Limit Reached", $"Battery reached {_telemetry.Percentage}%. Charge guard active.");
+                NotificationRequested?.Invoke(
+                    IsIndonesian ? "Batas Cas VoltGuard Tercapai" : "VoltGuard Charge Limit Reached",
+                    IsIndonesian
+                        ? $"Baterai mencapai {_telemetry.Percentage}%. Penjaga cas aktif."
+                        : $"Battery reached {_telemetry.Percentage}%. Charge guard active.");
                 if (_settings.EnableSoundAlerts)
                     try { SystemSounds.Asterisk.Play(); } catch { }
             }
@@ -1649,6 +1726,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(SupportsHardwareChargeLimit));
         OnPropertyChanged(nameof(EffectiveSailingChecked));
         OnPropertyChanged(nameof(SailingCapabilityNote));
+        OnPropertyChanged(nameof(BypassCapabilitySummary));
+        NotifyLimitHighlightTags();
     }
 
     private void RefreshChangelogList()

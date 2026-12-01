@@ -19,10 +19,10 @@ public static class ProfileRecommendationService
 {
     public static ProfilePresetSpec GetSpec(BatteryProfileTier tier, bool supportsHardwareLimit) => tier switch
     {
-        BatteryProfileTier.Travel => new(tier, 90, false, 44.0),
+        BatteryProfileTier.Travel => new(tier, 100, false, 44.0),
         BatteryProfileTier.Balanced => new(tier, 80, supportsHardwareLimit, 42.0),
         BatteryProfileTier.DeskDocked => new(tier, 75, supportsHardwareLimit, 41.0),
-        BatteryProfileTier.MaxLifespan => new(tier, 70, supportsHardwareLimit, 40.0),
+        BatteryProfileTier.MaxLifespan => new(tier, 60, supportsHardwareLimit, 40.0),
         _ => new(BatteryProfileTier.Balanced, 80, supportsHardwareLimit, 42.0)
     };
 

@@ -2,6 +2,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using VoltGuard.Domain;
 
 namespace VoltGuard.Infrastructure;
@@ -11,7 +12,9 @@ public sealed class JsonSettingsStore
     private const string DpapiPrefix = "dpapi:";
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        WriteIndented = true
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: true) }
     };
 
     private static string SettingsPath => Path.Combine(

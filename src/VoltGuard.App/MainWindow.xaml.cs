@@ -72,7 +72,7 @@ public partial class MainWindow : Window
 
     private void OnTabSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!ReferenceEquals(e.Source, MainTabs)) return;
+        if (!ReferenceEquals(e.Source, MainTabs) || !SystemParameters.ClientAreaAnimation) return;
 
         var fade = new DoubleAnimation(0.55, 1.0, TimeSpan.FromMilliseconds(210))
         {
@@ -180,9 +180,9 @@ public partial class MainWindow : Window
         if (sender is FrameworkElement { DataContext: ProcessProfileRule rule })
             _vm.RemoveProcessProfile(rule);
     }
-    private void OnOnboardingDesk80Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(80);
-    private void OnOnboardingTravel100Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(100);
-    private void OnOnboardingStorage60Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(60);
+    private void OnOnboardingDesk80Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(BatteryProfileTier.Balanced);
+    private void OnOnboardingTravel100Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(BatteryProfileTier.Travel);
+    private void OnOnboardingStorage60Click(object sender, RoutedEventArgs e) => _vm.CompleteOnboardingCommand(BatteryProfileTier.MaxLifespan);
     private void OnSetEnglishClick(object sender, RoutedEventArgs e) => _vm.IsIndonesian = false;
     private void OnSetIndonesianClick(object sender, RoutedEventArgs e) => _vm.IsIndonesian = true;
     private void OnQuitAppClick(object sender, RoutedEventArgs e) => System.Windows.Application.Current.Shutdown();

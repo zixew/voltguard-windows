@@ -4,32 +4,32 @@
     <UniformGrid Columns="5" Margin="0,4">
         <Border x:Name="Step1" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,4,0">
             <StackPanel>
-                <TextBlock Text="1. Charge 100%" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock Text="Full top-up" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep1Title]}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep1Sub]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
             </StackPanel>
         </Border>
         <Border x:Name="Step2" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="2,0">
             <StackPanel>
-                <TextBlock Text="2. Hold 100%" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock Text="30 min settle" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep2Title]}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep2Sub]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
             </StackPanel>
         </Border>
         <Border x:Name="Step3" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="2,0">
             <StackPanel>
-                <TextBlock Text="3. Drain 15%" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock Text="Discharge" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep3Title]}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep3Sub]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
             </StackPanel>
         </Border>
         <Border x:Name="Step4" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="2,0">
             <StackPanel>
-                <TextBlock Text="4. Hold 15%" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock Text="30 min gauge" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep4Title]}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep4Sub]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
             </StackPanel>
         </Border>
         <Border x:Name="Step5" Background="{DynamicResource BgCardAltBrush}" BorderBrush="{DynamicResource BorderHairBrush}" BorderThickness="1" CornerRadius="8" Padding="8" Margin="4,0,0,0">
             <StackPanel>
-                <TextBlock Text="5. Restore" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock Text="Daily cap" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep5Title]}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Loc[CalStep5Sub]}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
             </StackPanel>
         </Border>
     </UniformGrid>

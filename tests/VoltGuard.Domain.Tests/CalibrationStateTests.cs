@@ -25,6 +25,9 @@ public class CalibrationStateTests
         Assert.Equal(CalibrationStage.RestoringLimit, state.Stage);
 
         state = state.Advance(BatteryTelemetry.Empty with { Percentage = 55, IsAcConnected = true }, t0.AddHours(3));
+        Assert.Equal(CalibrationStage.RestoringLimit, state.Stage);
+
+        state = state.Advance(BatteryTelemetry.Empty with { Percentage = 80, IsAcConnected = true }, t0.AddHours(3).AddMinutes(15));
         Assert.Equal(CalibrationStage.Completed, state.Stage);
     }
 }

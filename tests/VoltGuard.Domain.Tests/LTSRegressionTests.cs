@@ -359,8 +359,8 @@ public sealed class LTSRegressionTests
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
-        Assert.Equal("3.0.1", root.GetProperty("version").GetString());
-        Assert.Equal("25", root.GetProperty("build").GetString());
+        Assert.Equal("3.0.2", root.GetProperty("version").GetString());
+        Assert.Equal("26", root.GetProperty("build").GetString());
         Assert.Equal(hasBattery, root.GetProperty("hasBattery").GetBoolean());
         Assert.Equal(chargeLimitPercent, root.GetProperty("chargeLimitPercent").GetInt32());
         Assert.Equal(guardStatus.ToString(), root.GetProperty("guardStatus").GetString());

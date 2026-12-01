@@ -32,7 +32,8 @@ public partial class HealthGaugeRing : System.Windows.Controls.UserControl
 
     private void UpdateArc()
     {
-        var pct = Math.Clamp(HealthPercent, 0.0, 100.0);
+        var raw = double.IsNaN(HealthPercent) || double.IsInfinity(HealthPercent) ? 100.0 : HealthPercent;
+        var pct = Math.Clamp(raw == 0.0 ? 0.0 : raw, 0.0, 100.0);
         ValueText.Text = $"{pct:F0}%";
 
         // Geometry center (41,41), radius 33.5

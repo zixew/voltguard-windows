@@ -81,7 +81,7 @@ public partial class PowerTopologyCard : System.Windows.Controls.UserControl
 
     private void UpdateTimerState()
     {
-        if (!IsVisible)
+        if (!IsVisible || !SystemParameters.ClientAreaAnimation)
         {
             _flowTimer.Stop();
             return;

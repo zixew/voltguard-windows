@@ -35,4 +35,15 @@ public class ProfileRecommendationTests
         Assert.False(noHwDesk.IsSailingEnabled);
         Assert.Equal(41.0, noHwDesk.MaxTemperatureCelsius);
     }
+
+    [Theory]
+    [InlineData(BatteryProfileTier.Travel, 100)]
+    [InlineData(BatteryProfileTier.Balanced, 80)]
+    [InlineData(BatteryProfileTier.DeskDocked, 75)]
+    [InlineData(BatteryProfileTier.MaxLifespan, 60)]
+    public void GetSpec_MatchesUnifiedMacOsTiers(BatteryProfileTier tier, int expectedLimit)
+    {
+        var spec = ProfileRecommendationService.GetSpec(tier, supportsHardwareLimit: true);
+        Assert.Equal(expectedLimit, spec.LimitPercent);
+    }
 }

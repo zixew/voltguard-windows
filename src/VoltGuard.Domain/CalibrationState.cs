@@ -39,7 +39,7 @@ public sealed record CalibrationState(
                 new(CalibrationStage.HoldingAt15, now, TargetAfterCalibrationPercent, "Stage 4/5: Holding at 15% for 30 minutes to calibrate low-end gauge."),
             CalibrationStage.HoldingAt15 when now - started >= HoldDuration =>
                 new(CalibrationStage.RestoringLimit, now, TargetAfterCalibrationPercent, $"Stage 5/5: Reconnect AC to restore daily limit ({TargetAfterCalibrationPercent}%)."),
-            CalibrationStage.RestoringLimit when telemetry.IsAcConnected && telemetry.Percentage >= Math.Min(TargetAfterCalibrationPercent, 50) =>
+            CalibrationStage.RestoringLimit when telemetry.IsAcConnected && telemetry.Percentage >= TargetAfterCalibrationPercent =>
                 new(CalibrationStage.Completed, now, TargetAfterCalibrationPercent, "Calibration complete. Daily charge limit restored."),
             _ => this
         };

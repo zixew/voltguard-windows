@@ -29,7 +29,8 @@ public sealed class WindowsUpdateService
 
     private static HttpClient CreateHttpClient(TimeSpan timeout)
     {
-        var client = new HttpClient { Timeout = timeout };
+        var handler = new HttpClientHandler { AllowAutoRedirect = false };
+        var client = new HttpClient(handler) { Timeout = timeout };
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"VoltGuard-Windows/{VoltGuardReleaseInfo.CurrentVersion}");
         return client;
     }
@@ -267,7 +268,7 @@ public sealed class WindowsUpdateService
 
             return new AppcastManifest(
                 Version: tag,
-                Build: "3",
+                Build: VoltGuardReleaseInfo.CurrentBuild,
                 PublishedAt: published,
                 InstallerUrl: installerUrl,
                 Sha256: sha256,

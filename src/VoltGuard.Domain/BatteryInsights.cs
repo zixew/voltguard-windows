@@ -39,6 +39,8 @@ public sealed class UnderpoweredChargerDetector
         var currentTime = now ?? DateTimeOffset.UtcNow;
 
         if (!isAcConnected
+            || double.IsNaN(batteryPowerWatts)
+            || double.IsInfinity(batteryPowerWatts)
             || status is GuardStatus.CalibrationActive or GuardStatus.LimitReachedPaused or GuardStatus.SailingHold or GuardStatus.ThermalPaused)
         {
             _drainStartAt = null;
@@ -80,7 +82,7 @@ public static class BatteryLifespanEstimator
 {
     public static BatteryLifespanEstimate Estimate(double healthPercent, int cycleCount)
     {
-        var clampedHealth = Math.Clamp(healthPercent, 0.0, 100.0);
+        var clampedHealth = Math.Clamp(BatteryTelemetry.SanitizeDouble(healthPercent, 100.0), 0.0, 100.0);
         if (clampedHealth <= 80.0)
             return new BatteryLifespanEstimate(0, 0, true);
 
@@ -163,12 +165,12 @@ public static class HealthReportFormatter
                 <button class="print-btn" onclick="window.print()">{{printLabel}}</button>
               </div>
               <div class="grid">
-                <div class="card"><div class="label">Health</div><div class="val">{{telemetry.HealthPercentage:F1}}%</div></div>
+                <div class="card"><div class="label">Health</div><div class="val">{{BatteryTelemetry.SanitizeDouble(telemetry.HealthPercentage, 100.0):F1}}%</div></div>
                 <div class="card"><div class="label">Cycles</div><div class="val">{{telemetry.CycleCount}}</div></div>
                 <div class="card"><div class="label">Capacity</div><div class="val">{{telemetry.FullChargeCapacityMwh}} / {{telemetry.DesignCapacityMwh}} mWh</div></div>
               </div>
               <div class="card"><strong>Lifespan Estimate:</strong> {{lifespanLine}}</div>
-              <div class="card"><strong>Temperature:</strong> {{telemetry.TemperatureCelsius:F1}} °C · <strong>Voltage:</strong> {{telemetry.VoltageVolts:F2}} V · <strong>OEM:</strong> {{WebUtility.HtmlEncode(telemetry.OemVendor)}}</div>
+              <div class="card"><strong>Temperature:</strong> {{BatteryTelemetry.SanitizeDouble(telemetry.TemperatureCelsius):F1}} °C · <strong>Voltage:</strong> {{BatteryTelemetry.SanitizeDouble(telemetry.VoltageVolts):F2}} V · <strong>OEM:</strong> {{WebUtility.HtmlEncode(telemetry.OemVendor)}}</div>
             </body>
             </html>
             """;

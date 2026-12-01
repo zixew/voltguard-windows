@@ -49,11 +49,25 @@ public sealed record BatteryTelemetry(
     DateTimeOffset SampledAt
 )
 {
-    public double HealthPercentage => DesignCapacityMwh > 0
-        ? Math.Clamp(Math.Round((double)FullChargeCapacityMwh / DesignCapacityMwh * 100.0, 1), 0, 100)
+    public static double SanitizeDouble(double value, double fallback = 0.0)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value))
+            return fallback;
+        return value == 0.0 ? 0.0 : value;
+    }
+
+    public double HealthPercentage => DesignCapacityMwh > 0 && FullChargeCapacityMwh >= 0
+        ? Math.Clamp(SanitizeDouble(Math.Round((double)FullChargeCapacityMwh / DesignCapacityMwh * 100.0, 1), 100.0), 0.0, 100.0)
         : 100.0;
 
-    public double WearPercentage => Math.Round(100.0 - HealthPercentage, 1);
+    public double WearPercentage => SanitizeDouble(Math.Round(100.0 - HealthPercentage, 1));
+
+    public BatteryTelemetry Sanitized() => this with
+    {
+        PowerWatts = SanitizeDouble(PowerWatts),
+        VoltageVolts = SanitizeDouble(VoltageVolts),
+        TemperatureCelsius = SanitizeDouble(TemperatureCelsius)
+    };
 
     public static BatteryTelemetry Empty { get; } = new(
         Percentage: 0,

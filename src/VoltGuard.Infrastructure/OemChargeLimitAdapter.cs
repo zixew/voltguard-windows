@@ -20,6 +20,7 @@ public enum OemVendorFamily
 
 public sealed class OemChargeLimitAdapter
 {
+    private readonly object _identityLock = new();
     private string? _cachedManufacturer;
     private string? _cachedModel;
 
@@ -39,17 +40,23 @@ public sealed class OemChargeLimitAdapter
 
     public string DetectManufacturer()
     {
-        EnsureIdentityLoaded();
-        return _cachedManufacturer!;
+        lock (_identityLock)
+        {
+            EnsureIdentityLoadedLocked();
+            return _cachedManufacturer!;
+        }
     }
 
     public string DetectSystemModel()
     {
-        EnsureIdentityLoaded();
-        return _cachedModel!;
+        lock (_identityLock)
+        {
+            EnsureIdentityLoadedLocked();
+            return _cachedModel!;
+        }
     }
 
-    private void EnsureIdentityLoaded()
+    private void EnsureIdentityLoadedLocked()
     {
         if (!string.IsNullOrWhiteSpace(_cachedManufacturer))
             return;
