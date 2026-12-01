@@ -162,9 +162,6 @@ public partial class MainWindow : Window
     private async void OnInstallUpdateClick(object sender, RoutedEventArgs e) =>
         await _vm.InstallUpdateAsync();
 
-    private async void OnTestWebhookClick(object sender, RoutedEventArgs e) =>
-        await _vm.TestWebhookAsync();
-
     private async void OnScanBatteryReportClick(object sender, RoutedEventArgs e) =>
         await _vm.ScanBatteryReportAsync();
 

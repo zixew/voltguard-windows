@@ -492,21 +492,6 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource CardBorderStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Loc[WebhookSectionTitle]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                <TextBlock Text="{Binding Loc[WebhookHint]}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                                <DockPanel Margin="0,0,0,8">
-                                    <Button Content="{Binding Loc[TestWebhook]}" DockPanel.Dock="Right" Style="{DynamicResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="OnTestWebhookClick"/>
-                                    <TextBox Text="{Binding WebhookUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="http://homeassistant.local:8123/api/webhook/voltguard_off"/>
-                                </DockPanel>
-                                <TextBlock Text="{Binding Loc[ChargeOnWebhookLabel]}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4"/>
-                                <TextBox Text="{Binding ChargeOnWebhookUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" ToolTip="http://homeassistant.local:8123/api/webhook/voltguard_on"/>
-                                <CheckBox Content="{Binding Loc[WebhookOnLimit]}" IsChecked="{Binding TriggerWebhookOnLimit, Mode=TwoWay}" Margin="0,0,0,6"/>
-                                <CheckBox Content="{Binding Loc[WebhookOnThermal]}" IsChecked="{Binding TriggerWebhookOnThermal, Mode=TwoWay}" Margin="0,0,0,8"/>
-                                <TextBlock Text="{Binding WebhookStatusText}" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -889,7 +874,7 @@
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[CompatibilitySection]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                <TextBlock Text="Universal: Charge Alerts, Thermal Power Guard (PowerSaver + BetterBattery), Energy Monitor, Calibration, Schedules, Sleep Control, Customizable Tray &amp; Popover, Silent Auto-Update, Smart-Plug Webhooks, Battery Report." Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                <TextBlock Text="Universal: Charge Alerts, Thermal Power Guard (PowerSaver + BetterBattery), Energy Monitor, Calibration, Schedules, Sleep Control, Customizable Tray &amp; Popover, Silent Auto-Update, Battery Report." Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 <TextBlock Text="OEM Firmware Dependent: Hardware EC Charge Cut &amp; Sailing Mode (Lenovo/ASUS writable WMI; Acer Aspire 14 uses Acer Care Center / Sense for 80% EC limit)." Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                                 <TextBlock Text="CLI Shortcuts: VoltGuard.exe --limit 80 | --topup | --power-saver | --balanced" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"/>
                             </StackPanel>

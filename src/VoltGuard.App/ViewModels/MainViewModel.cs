@@ -24,7 +24,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly SleepControlService _sleepControl;
     private readonly TelemetryHistoryStore _historyStore;
     private readonly BatteryReportService _reportService;
-    private readonly WebhookAlertService _webhookService;
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _saveDebounceTimer;
     private readonly DispatcherTimer _autoUpdateTimer;
@@ -62,13 +61,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private int _pollInFlight;
     private bool _disposed;
     private string _historyWindowMode = "Live";
-    private string _webhookStatusText = "Not tested yet.";
     private BatteryReportSummary? _batteryReport;
     private string _batteryReportStatusText = "Click Scan Battery Report to inspect Windows powercfg data.";
     private bool _isScanningReport;
     private readonly ScheduledTaskService _scheduledTaskService = new();
     private string _elevatedTaskStatusText = string.Empty;
-    private bool _smartPlugCutOffActive;
     private string? _activeProcessProfileName;
     private string _newProfileProcessName = "blender";
     private string _newProfilePowerPlan = "HighPerf";
@@ -117,7 +114,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _sleepControl = sleepControl ?? new SleepControlService();
         _historyStore = new TelemetryHistoryStore();
         _reportService = new BatteryReportService();
-        _webhookService = new WebhookAlertService();
 
         _settings = _settingsStore.Load();
         Loc.SetLanguage(_settings.Language);
@@ -540,49 +536,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public string WebhookUrl
-    {
-        get => _settings.WebhookUrl ?? string.Empty;
-        set
-        {
-            var clean = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-            if (_settings.WebhookUrl == clean) return;
-            _settings = _settings with { WebhookUrl = clean };
-            _settingsStore.Save(_settings);
-            OnPropertyChanged();
-        }
-    }
-
-    public bool TriggerWebhookOnLimit
-    {
-        get => _settings.TriggerWebhookOnLimit;
-        set
-        {
-            if (_settings.TriggerWebhookOnLimit == value) return;
-            _settings = _settings with { TriggerWebhookOnLimit = value };
-            _settingsStore.Save(_settings);
-            OnPropertyChanged();
-        }
-    }
-
-    public bool TriggerWebhookOnThermal
-    {
-        get => _settings.TriggerWebhookOnThermal;
-        set
-        {
-            if (_settings.TriggerWebhookOnThermal == value) return;
-            _settings = _settings with { TriggerWebhookOnThermal = value };
-            _settingsStore.Save(_settings);
-            OnPropertyChanged();
-        }
-    }
-
-    public string WebhookStatusText
-    {
-        get => _webhookStatusText;
-        private set { _webhookStatusText = value; OnPropertyChanged(); }
-    }
-
     public string HistoryWindowMode
     {
         get => _historyWindowMode;
@@ -608,19 +561,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool ShowOnboarding => !_settings.HasCompletedOnboarding;
-
-    public string ChargeOnWebhookUrl
-    {
-        get => _settings.ChargeOnWebhookUrl ?? string.Empty;
-        set
-        {
-            var clean = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-            if (_settings.ChargeOnWebhookUrl == clean) return;
-            _settings = _settings with { ChargeOnWebhookUrl = clean };
-            _settingsStore.Save(_settings);
-            OnPropertyChanged();
-        }
-    }
 
     public string ElevatedTaskStatusText
     {
@@ -1258,20 +1198,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsUpdateAvailable));
     }
 
-    public async Task TestWebhookAsync()
-    {
-        WebhookStatusText = "Sending test webhook...";
-        var (_, msg) = await _webhookService.SendAsync(
-            _settings.WebhookUrl,
-            "test_ping",
-            _telemetry.Percentage,
-            _settings.ChargeLimitPercent,
-            _telemetry.TemperatureCelsius > 0 ? _telemetry.TemperatureCelsius : (double?)null,
-            _oemAdapter.DetectSystemModel(),
-            bypassCooldown: true);
-        WebhookStatusText = msg;
-    }
-
     public async Task ScanBatteryReportAsync()
     {
         if (_isScanningReport) return;
@@ -1563,30 +1489,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 NotificationRequested?.Invoke("VoltGuard Thermal Guard", $"Battery reached {_telemetry.TemperatureCelsius:F1} °C. Switching to Power Saver.");
                 if (_settings.EnableSoundAlerts)
                     try { SystemSounds.Exclamation.Play(); } catch { }
-                if (_settings.TriggerWebhookOnThermal && !string.IsNullOrWhiteSpace(_settings.WebhookUrl))
-                    _ = _webhookService.SendAsync(_settings.WebhookUrl, "thermal_guard_triggered", _telemetry.Percentage, _settings.ChargeLimitPercent, _telemetry.TemperatureCelsius, _oemAdapter.DetectSystemModel());
             }
             else if (_guardStatus == GuardStatus.LimitReachedPaused)
             {
                 NotificationRequested?.Invoke("VoltGuard Charge Limit Reached", $"Battery reached {_telemetry.Percentage}%. Charge guard active.");
                 if (_settings.EnableSoundAlerts)
                     try { SystemSounds.Asterisk.Play(); } catch { }
-                if (_settings.TriggerWebhookOnLimit && !string.IsNullOrWhiteSpace(_settings.WebhookUrl))
-                {
-                    _smartPlugCutOffActive = true;
-                    _ = _webhookService.SendAsync(_settings.WebhookUrl, "charge_limit_reached", _telemetry.Percentage, _settings.ChargeLimitPercent, _telemetry.TemperatureCelsius, _oemAdapter.DetectSystemModel());
-                }
             }
             _lastNotifiedStatus = _guardStatus;
-        }
-
-        // 2-Way True Sailing for Smart Plugs: resume AC power when battery drains to SailingFloorPercent
-        if (_smartPlugCutOffActive && telemetry.HasBattery &&
-            telemetry.Percentage <= policy.SailingFloorPercent &&
-            !string.IsNullOrWhiteSpace(_settings.ChargeOnWebhookUrl))
-        {
-            _smartPlugCutOffActive = false;
-            _ = _webhookService.SendAsync(_settings.ChargeOnWebhookUrl, "sailing_floor_resume_charge", _telemetry.Percentage, _settings.ChargeLimitPercent, _telemetry.TemperatureCelsius, _oemAdapter.DetectSystemModel());
         }
 
         _coachAdvice = BatteryHealthCoachEvaluator.Evaluate(_telemetry, _settings.ChargeLimitPercent, _settings.MaxTemperatureCelsius, _calibration.Stage == CalibrationStage.Completed);
