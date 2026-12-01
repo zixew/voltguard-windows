@@ -97,6 +97,11 @@ public partial class MainWindow : Window
     private void OnPreset80Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(80);
     private void OnPreset90Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(90);
     private void OnPreset100Click(object sender, RoutedEventArgs e) => _vm.ApplyLimitPreset(100);
+    private void OnApplyRecommendedTierClick(object sender, RoutedEventArgs e) => _vm.ApplyRecommendedTierCommand();
+    private void OnTierTravelClick(object sender, RoutedEventArgs e) => _vm.ApplyProfileTier(BatteryProfileTier.Travel);
+    private void OnTierBalancedClick(object sender, RoutedEventArgs e) => _vm.ApplyProfileTier(BatteryProfileTier.Balanced);
+    private void OnTierDeskClick(object sender, RoutedEventArgs e) => _vm.ApplyProfileTier(BatteryProfileTier.DeskDocked);
+    private void OnTierMaxLifespanClick(object sender, RoutedEventArgs e) => _vm.ApplyProfileTier(BatteryProfileTier.MaxLifespan);
     private void OnThermalPresetAcClick(object sender, RoutedEventArgs e) => _vm.MaxTemperatureCelsius = 40.0;
     private void OnThermalPresetTropicalClick(object sender, RoutedEventArgs e) => _vm.MaxTemperatureCelsius = 44.0;
     private void OnAttachSupportMediaClick(object sender, RoutedEventArgs e)

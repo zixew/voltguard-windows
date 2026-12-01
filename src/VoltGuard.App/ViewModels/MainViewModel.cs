@@ -1124,6 +1124,41 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ChargeLimitPercent = percent;
     }
 
+    public BatteryProfileTier RecommendedTier => ProfileRecommendationService.RecommendTier(_telemetry);
+
+    public string RecommendedTierSummary
+    {
+        get
+        {
+            var tier = RecommendedTier;
+            var spec = ProfileRecommendationService.GetSpec(tier, SupportsHardwareChargeLimit);
+            var name = tier switch
+            {
+                BatteryProfileTier.Travel => IsIndonesian ? "Travel" : "Travel",
+                BatteryProfileTier.DeskDocked => IsIndonesian ? "Meja" : "Desk",
+                BatteryProfileTier.MaxLifespan => IsIndonesian ? "Umur Maksimal" : "Max Lifespan",
+                _ => IsIndonesian ? "Seimbang" : "Balanced"
+            };
+            var sailingText = spec.SailingEnabled
+                ? (IsIndonesian ? "Sailing Aktif" : "Sailing ON")
+                : (IsIndonesian ? "Batas Cas" : "Charge Limit");
+            return $"{name}: {spec.LimitPercent}% · {sailingText} · {spec.MaxTemperatureCelsius:F0}°C";
+        }
+    }
+
+    public void ApplyRecommendedTierCommand() => ApplyProfileTier(RecommendedTier);
+
+    public void ApplyProfileTier(BatteryProfileTier tier)
+    {
+        var spec = ProfileRecommendationService.GetSpec(tier, SupportsHardwareChargeLimit);
+        TopUpActive = false;
+        IsLimitEnabled = true;
+        ChargeLimitPercent = spec.LimitPercent;
+        IsSailingEnabled = spec.SailingEnabled;
+        MaxTemperatureCelsius = spec.MaxTemperatureCelsius;
+        OnPropertyChanged(nameof(RecommendedTierSummary));
+    }
+
     public void ToggleLimitCommand() => IsLimitEnabled = !IsLimitEnabled;
     public void ToggleTopUpCommand() => TopUpActive = _telemetry.HasBattery && !TopUpActive;
 

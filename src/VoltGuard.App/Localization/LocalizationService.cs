@@ -163,7 +163,13 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["EndProcessBtn"] = "End",
         ["RemoveBtn"] = "Remove",
         ["AttachMediaBtn"] = "Attach Image / Video",
-        ["ClearBtn"] = "Clear"
+        ["ClearBtn"] = "Clear",
+        ["QuickRecTitle"] = "Quick Recommendation for This PC",
+        ["QuickRecApply"] = "Apply Recommended",
+        ["TierTravel"] = "Travel (90%)",
+        ["TierBalanced"] = "Balanced (80%)",
+        ["TierDesk"] = "Desk (75%)",
+        ["TierMaxLifespan"] = "Max Lifespan (70%)"
     };
 
     private static readonly Dictionary<string, string> Indonesian = new(StringComparer.Ordinal)
@@ -299,6 +305,12 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["EndProcessBtn"] = "Tutup",
         ["RemoveBtn"] = "Hapus",
         ["AttachMediaBtn"] = "Lampirkan Gambar / Video",
-        ["ClearBtn"] = "Bersihkan"
+        ["ClearBtn"] = "Bersihkan",
+        ["QuickRecTitle"] = "Rekomendasi Cepat untuk PC Ini",
+        ["QuickRecApply"] = "Terapkan Rekomendasi",
+        ["TierTravel"] = "Travel (90%)",
+        ["TierBalanced"] = "Seimbang (80%)",
+        ["TierDesk"] = "Meja (75%)",
+        ["TierMaxLifespan"] = "Umur Maksimal (70%)"
     };
 }

@@ -439,6 +439,22 @@
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
+                                <DockPanel LastChildFill="False" Margin="0,0,0,6">
+                                    <TextBlock Text="{Binding Loc[QuickRecTitle]}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button Content="{Binding Loc[QuickRecApply]}" DockPanel.Dock="Right" Style="{DynamicResource PrimaryButtonStyle}" Padding="10,5" FontSize="11" Click="OnApplyRecommendedTierClick"/>
+                                </DockPanel>
+                                <TextBlock Text="{Binding RecommendedTierSummary}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                    <Button Content="{Binding Loc[TierTravel]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnTierTravelClick"/>
+                                    <Button Content="{Binding Loc[TierBalanced]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnTierBalancedClick"/>
+                                    <Button Content="{Binding Loc[TierDesk]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnTierDeskClick"/>
+                                    <Button Content="{Binding Loc[TierMaxLifespan]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,0,6" Click="OnTierMaxLifespanClick"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                            <StackPanel>
                                 <DockPanel>
                                     <TextBlock Text=" (?)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" ToolTip="{Binding Loc[InfoSailing]}" DockPanel.Dock="Right" VerticalAlignment="Center" Cursor="Help"/>
                                     <CheckBox Content="{Binding Loc[SailingModeTitle]}"
