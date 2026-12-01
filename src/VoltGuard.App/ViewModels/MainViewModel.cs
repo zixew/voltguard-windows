@@ -401,16 +401,24 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsRunningAsAdmin => OemChargeLimitAdapter.IsRunningAsAdministrator();
     public bool SupportsHardwareChargeLimit => _capabilities.SupportsHardwareChargeLimit;
+    public string DeviceOsSummary
+    {
+        get
+        {
+            var winMajor = Environment.OSVersion.Version.Build >= 22000 ? "Windows 11" : "Windows 10";
+            return $"{_capabilities.OemModel} · {winMajor} (Build {Environment.OSVersion.Version.Build})";
+        }
+    }
 
     private bool _thermalSensorSeen;
     public bool IsBatteryPresent => _telemetry.HasBattery;
     public bool CanUseThermalGuard => _telemetry.HasBattery && _thermalSensorSeen;
     public bool IsThermalUnavailable => !CanUseThermalGuard;
     public string ThermalCapabilityNote => !_telemetry.HasBattery
-        ? (IsIndonesian ? "Dinonaktifkan: perangkat ini tidak punya baterai." : "Disabled: this device has no battery.")
+        ? (IsIndonesian ? $"{DeviceOsSummary} — Dinonaktifkan: perangkat desktop ini tidak memiliki baterai internal." : $"{DeviceOsSummary} — Disabled: this desktop device has no internal battery.")
         : (IsIndonesian
-            ? "Dinonaktifkan: Windows tidak menampilkan sensor suhu di laptop ini, jadi Thermal Guard tidak bisa bekerja."
-            : "Disabled: Windows does not expose a thermal sensor on this laptop, so Thermal Guard cannot work.");
+            ? $"{DeviceOsSummary} — Dinonaktifkan: sensor suhu baterai tidak diekspos oleh firmware laptop ini."
+            : $"{DeviceOsSummary} — Disabled: battery thermal sensor is not exposed by this laptop's firmware.");
 
     private void RefreshCapabilityState()
     {
