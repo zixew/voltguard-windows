@@ -135,40 +135,40 @@ public static class HealthReportFormatter
         var printLabel = isIndonesian ? "Cetak / Simpan PDF" : "Print / Save PDF";
         var lang = isIndonesian ? "id" : "en";
 
-        return $"""
+        return $$"""
             <!DOCTYPE html>
-            <html lang="{lang}">
+            <html lang="{{lang}}">
             <head>
               <meta charset="utf-8">
-              <title>{title}</title>
+              <title>{{title}}</title>
               <style>
-                body {{ font-family: "Segoe UI", system-ui, sans-serif; color: #0F172A; max-width: 780px; margin: 32px auto; padding: 0 20px; }}
-                .header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }}
-                h1 {{ font-size: 22px; margin: 0 0 4px 0; }}
-                .meta {{ color: #475569; font-size: 13px; }}
-                .print-btn {{ padding: 8px 14px; border-radius: 8px; border: 1px solid #CBD5E1; background: #F8FAFC; cursor: pointer; font-weight: 600; }}
-                .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }}
-                .card {{ border: 1px solid #CBD5E1; border-radius: 10px; padding: 12px; margin-bottom: 12px; }}
-                .label {{ font-size: 11px; color: #64748B; text-transform: uppercase; }}
-                .val {{ font-size: 20px; font-weight: 700; margin-top: 4px; }}
-                @media print {{ body {{ margin: 12px; }} .print-btn {{ display: none; }} }}
+                body { font-family: "Segoe UI", system-ui, sans-serif; color: #0F172A; max-width: 780px; margin: 32px auto; padding: 0 20px; }
+                .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+                h1 { font-size: 22px; margin: 0 0 4px 0; }
+                .meta { color: #475569; font-size: 13px; }
+                .print-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #CBD5E1; background: #F8FAFC; cursor: pointer; font-weight: 600; }
+                .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+                .card { border: 1px solid #CBD5E1; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+                .label { font-size: 11px; color: #64748B; text-transform: uppercase; }
+                .val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+                @media print { body { margin: 12px; } .print-btn { display: none; } }
               </style>
             </head>
             <body>
               <div class="header">
                 <div>
-                  <h1>{title}</h1>
-                  <div class="meta">{safeModel} · {timestamp}</div>
+                  <h1>{{title}}</h1>
+                  <div class="meta">{{safeModel}} · {{timestamp}}</div>
                 </div>
-                <button class="print-btn" onclick="window.print()">{printLabel}</button>
+                <button class="print-btn" onclick="window.print()">{{printLabel}}</button>
               </div>
               <div class="grid">
-                <div class="card"><div class="label">Health</div><div class="val">{telemetry.HealthPercentage:F1}%</div></div>
-                <div class="card"><div class="label">Cycles</div><div class="val">{telemetry.CycleCount}</div></div>
-                <div class="card"><div class="label">Capacity</div><div class="val">{telemetry.FullChargeCapacityMwh} / {telemetry.DesignCapacityMwh} mWh</div></div>
+                <div class="card"><div class="label">Health</div><div class="val">{{telemetry.HealthPercentage:F1}}%</div></div>
+                <div class="card"><div class="label">Cycles</div><div class="val">{{telemetry.CycleCount}}</div></div>
+                <div class="card"><div class="label">Capacity</div><div class="val">{{telemetry.FullChargeCapacityMwh}} / {{telemetry.DesignCapacityMwh}} mWh</div></div>
               </div>
-              <div class="card"><strong>Lifespan Estimate:</strong> {lifespanLine}</div>
-              <div class="card"><strong>Temperature:</strong> {telemetry.TemperatureCelsius:F1} °C · <strong>Voltage:</strong> {telemetry.VoltageVolts:F2} V · <strong>OEM:</strong> {WebUtility.HtmlEncode(telemetry.OemVendor)}</div>
+              <div class="card"><strong>Lifespan Estimate:</strong> {{lifespanLine}}</div>
+              <div class="card"><strong>Temperature:</strong> {{telemetry.TemperatureCelsius:F1}} °C · <strong>Voltage:</strong> {{telemetry.VoltageVolts:F2}} V · <strong>OEM:</strong> {{WebUtility.HtmlEncode(telemetry.OemVendor)}}</div>
             </body>
             </html>
             """;
