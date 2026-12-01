@@ -70,4 +70,13 @@ public class ChargePolicyTests
         var wrappedNow = new DateTime(2026, 11, 30, 0, 0, 10);
         Assert.NotNull(ChargePolicy.FindDueRule([midnightRule], wrappedNow, TimeSpan.FromMinutes(1)));
     }
+
+    [Fact]
+    public void NegativeTelemetry_ZeroDesignCapacityAndMissingSensor_DoNotCrashOrTriggerThermal()
+    {
+        var t = BatteryTelemetry.Empty with { DesignCapacityMwh = 0, FullChargeCapacityMwh = 0, TemperatureCelsius = 0 };
+        Assert.Equal(100.0, t.HealthPercentage);
+        var status = ChargePolicy.Default.EvaluateStatus(t, isSailingHold: false, calibrationStage: CalibrationStage.Idle, supportsHardwareLimit: false);
+        Assert.NotEqual(GuardStatus.ThermalPaused, status);
+    }
 }

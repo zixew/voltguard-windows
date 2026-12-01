@@ -791,8 +791,7 @@
                                     </ComboBox>
                                 </DockPanel>
                                 <CheckBox Content="{Binding Loc[ShowLiveBadge]}" IsChecked="{Binding ShowTrayPercentage, Mode=TwoWay}" Margin="0,0,0,10"/>
-                                <CheckBox Content="{Binding Loc[ShowQuickLimitChips]}" IsChecked="{Binding PopoverShowQuickLimits, Mode=TwoWay}" Margin="0,0,0,10"/>
-                                <CheckBox Content="{Binding Loc[IndonesianToggle]}" IsChecked="{Binding IsIndonesian, Mode=TwoWay}"/>
+                                <CheckBox Content="{Binding Loc[ShowQuickLimitChips]}" IsChecked="{Binding PopoverShowQuickLimits, Mode=TwoWay}"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
