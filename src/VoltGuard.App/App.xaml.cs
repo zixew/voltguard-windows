@@ -15,6 +15,11 @@ public partial class App : Application
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+    [DllImport("kernel32.dll")]
+    private static extern bool AttachConsole(int dwProcessId);
+
+    private const int AttachParentProcess = -1;
+
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaSystemBackdropType = 38;
     private const int DwmsbtMainWindow = 2; // Mica on Windows 11 22H2+
@@ -30,6 +35,24 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        if (e.Args.Contains("--status", StringComparer.OrdinalIgnoreCase))
+        {
+            AttachConsole(AttachParentProcess);
+            var cliSettings = new JsonSettingsStore().Load();
+            var cliTelemetry = new WindowsBatteryTelemetryProvider().ReadTelemetry("Windows PC", ChargeControlMode.UniversalPowerGuard, false);
+            var cliLifespan = BatteryLifespanEstimator.Estimate(cliTelemetry.HealthPercentage, cliTelemetry.CycleCount);
+            if (e.Args.Contains("--json", StringComparer.OrdinalIgnoreCase))
+            {
+                Console.WriteLine(CliStatusFormatter.FormatStatusJson(cliTelemetry, cliSettings, GuardStatus.Monitoring, cliLifespan));
+            }
+            else
+            {
+                Console.WriteLine($"VoltGuard v{AppUpdateManifest.CurrentVersion} | Battery: {cliTelemetry.Percentage}% | Health: {cliTelemetry.HealthPercentage:F1}% | Limit: {cliSettings.ChargeLimitPercent}%");
+            }
+            Shutdown(0);
+            return;
+        }
 
         _singleInstanceMutex = new Mutex(true, "VoltGuard_Windows_SingleInstance", out _ownsMutex);
         if (!_ownsMutex)

@@ -68,4 +68,18 @@ public sealed class BatteryInsightsTests
         Assert.DoesNotContain("<script>alert(1)</script>", html);
         Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt;", html);
     }
+
+    [Fact]
+    public void CliStatusFormatter_ProducesValidJsonAndHandlesNoBattery()
+    {
+        var telemetry = BatteryTelemetry.NoBattery("Desktop", DateTimeOffset.UtcNow);
+        var settings = AppSettings.Default;
+        var lifespan = BatteryLifespanEstimator.Estimate(telemetry.HealthPercentage, telemetry.CycleCount);
+
+        var json = CliStatusFormatter.FormatStatusJson(telemetry, settings, GuardStatus.Monitoring, lifespan);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.False(doc.RootElement.GetProperty("hasBattery").GetBoolean());
+        Assert.Equal(AppUpdateManifest.CurrentVersion, doc.RootElement.GetProperty("version").GetString());
+        Assert.Equal(settings.ChargeLimitPercent, doc.RootElement.GetProperty("chargeLimitPercent").GetInt32());
+    }
 }
