@@ -92,7 +92,7 @@ public class HardwareMatrixTests
     }
 
     [Fact]
-    public void TelemetryHistoryStore_PersistsAndExportsCsv()
+    public async Task TelemetryHistoryStore_PersistsAndExportsCsv()
     {
         var tempDir = Path.Combine(Path.GetTempPath(), $"vg-hist-{Guid.NewGuid():N}");
         var histPath = Path.Combine(tempDir, "history.json");
@@ -100,6 +100,7 @@ public class HardwareMatrixTests
         try
         {
             var store = new TelemetryHistoryStore(histPath);
+            await store.WaitForInitialLoadAsync();
             var sample = BatteryTelemetry.Empty with
             {
                 HasBattery = true,
@@ -109,9 +110,11 @@ public class HardwareMatrixTests
                 FullChargeCapacityMwh = 46349,
                 DesignCapacityMwh = 53049
             };
-            store.Record(sample, forceSave: true);
+            store.Record(sample, forceSave: false);
+            await store.SaveAsync();
 
             var reloaded = new TelemetryHistoryStore(histPath);
+            await reloaded.WaitForInitialLoadAsync();
             Assert.Single(reloaded.Samples);
             Assert.Equal(80, reloaded.Samples[0].Percentage);
 
