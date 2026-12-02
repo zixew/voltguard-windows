@@ -21,6 +21,41 @@ public sealed class WindowsUpdateService
 {
     private static readonly HttpClient MetadataHttp = CreateHttpClient(TimeSpan.FromSeconds(25));
     private static readonly HttpClient DownloadHttp = CreateHttpClient(TimeSpan.FromMinutes(8));
+    private const int MaxUpdateRedirects = 5;
+
+    private static bool IsRedirectStatus(System.Net.HttpStatusCode code) =>
+        code is System.Net.HttpStatusCode.MovedPermanently
+            or System.Net.HttpStatusCode.Found
+            or System.Net.HttpStatusCode.SeeOther
+            or System.Net.HttpStatusCode.TemporaryRedirect
+            or System.Net.HttpStatusCode.PermanentRedirect;
+
+    internal static async Task<HttpResponseMessage> GetWithValidatedRedirectsAsync(
+        HttpClient client,
+        string initialUrl,
+        HttpCompletionOption completionOption,
+        CancellationToken ct)
+    {
+        var currentUrl = initialUrl;
+        for (var hop = 0; hop <= MaxUpdateRedirects; hop++)
+        {
+            if (!AppcastManifest.IsAllowedUpdateUrl(currentUrl))
+                throw new InvalidOperationException("Update URL host is not in the trusted allowlist.");
+
+            var response = await client.GetAsync(currentUrl, completionOption, ct);
+            if (!IsRedirectStatus(response.StatusCode))
+                return response;
+
+            var location = response.Headers.Location;
+            response.Dispose();
+            if (location is null)
+                throw new InvalidOperationException("Update server returned a redirect without Location header.");
+
+            var nextUri = location.IsAbsoluteUri ? location : new Uri(new Uri(currentUrl), location);
+            currentUrl = nextUri.ToString();
+        }
+        throw new InvalidOperationException("Too many redirects while downloading update.");
+    }
 
     private static string UpdatesDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -171,7 +206,7 @@ public sealed class WindowsUpdateService
         IProgress<UpdateProgressReport>? stageProgress = null)
     {
         stageProgress?.Report(new UpdateProgressReport(UpdatePhase.Downloading, 1, "Connecting to release server..."));
-        using var response = await DownloadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await GetWithValidatedRedirectsAsync(DownloadHttp, url, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
 
         var totalBytes = response.Content.Headers.ContentLength ?? -1L;
@@ -290,7 +325,12 @@ public sealed class WindowsUpdateService
     private static async Task<string?> FetchTrimmedAsync(string? url, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
-        try { return (await MetadataHttp.GetStringAsync(url, ct)).Trim(); }
+        try
+        {
+            using var response = await GetWithValidatedRedirectsAsync(MetadataHttp, url, HttpCompletionOption.ResponseContentRead, ct);
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadAsStringAsync(ct)).Trim();
+        }
         catch { return null; }
     }
 }
