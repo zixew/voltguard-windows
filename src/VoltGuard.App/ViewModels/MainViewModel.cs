@@ -39,6 +39,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly SleepControlService _sleepControl;
     private readonly TelemetryHistoryStore _historyStore;
     private readonly BatteryReportService _reportService;
+    private readonly SupportTicketService _supportTicketService;
+    private readonly DiagnosticReportService _diagnosticReportService;
+    private readonly HardwarePolicyCoordinator _hardwareCoordinator;
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _saveDebounceTimer;
     private readonly DispatcherTimer _autoUpdateTimer;
@@ -79,7 +82,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _isInstallingUpdate;
     private int _pollInFlight;
     private int _elevatedTaskInstallInFlight;
-    private readonly SemaphoreSlim _hardwareApplyLock = new(1, 1);
     private bool _isUiActive = true;
     private bool _disposed;
     private string _historyWindowMode = "Live";
@@ -139,7 +141,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         WindowsUpdateService updateService,
         StartupRegistryService startupService,
         SleepControlService? sleepControl = null,
-        bool startTimers = true)
+        bool startTimers = true,
+        SupportTicketService? supportTicketService = null,
+        DiagnosticReportService? diagnosticReportService = null,
+        HardwarePolicyCoordinator? hardwareCoordinator = null)
     {
         _settingsStore = settingsStore;
         _telemetryProvider = telemetryProvider;
@@ -151,6 +156,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _sleepControl = sleepControl ?? new SleepControlService();
         _historyStore = new TelemetryHistoryStore();
         _reportService = new BatteryReportService();
+        _supportTicketService = supportTicketService ?? new SupportTicketService();
+        _diagnosticReportService = diagnosticReportService ?? new DiagnosticReportService();
+        _hardwareCoordinator = hardwareCoordinator ?? new HardwarePolicyCoordinator(oemAdapter, powerPlanService);
 
         _settings = _settingsStore.Load();
         Loc.SetLanguage(_settings.Language);
@@ -911,26 +919,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _diagnosticsSummary = "Scanning Windows power subsystem...";
         OnPropertyChanged(nameof(DiagnosticsSummary));
 
-        var checks = new List<DiagnosticCheckItem>
-        {
-            new("Battery Status Sensor", _telemetry.HasBattery, _telemetry.HasBattery ? "OK" : "AC Only"),
-            new("Thermal Zone Sensor", _telemetry.TemperatureCelsius > 0, _telemetry.TemperatureCelsius > 0 ? $"{_telemetry.TemperatureCelsius:F1} °C" : "Estimated"),
-            new("Hardware Charge Limit", SupportsHardwareChargeLimit, SupportsHardwareChargeLimit ? "Supported" : "Not Exposed"),
-            new("Power Plan Service", true, "OK"),
-            new("Process Energy Monitor", true, "OK"),
-            new("Sleep Prevention", true, "OK"),
-            new("Launch at Startup Registry", _startupService.IsEnabled(), _startupService.IsEnabled() ? "Enabled" : "Off"),
-            new("Appcast Auto-Update Feed", true, "HTTPS Ready")
-        };
+        var checks = _diagnosticReportService.BuildChecks(_telemetry, SupportsHardwareChargeLimit, _startupService.IsEnabled());
 
         foreach (var item in checks)
         {
             await Task.Delay(70);
-            DiagnosticsResults.Add(item);
+            DiagnosticsResults.Add(new DiagnosticCheckItem(item.Title, item.Passed, item.StatusText));
         }
 
-        var passed = checks.Count(c => c.Passed);
-        _diagnosticsSummary = $"{passed}/{checks.Count} Checks Verified";
+        _diagnosticsSummary = DiagnosticReportService.FormatSummary(checks);
         _isRunningDiagnostics = false;
         OnPropertyChanged(nameof(DiagnosticsSummary));
         OnPropertyChanged(nameof(IsRunningDiagnostics));
@@ -1043,43 +1040,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         SupportStatusText = IsIndonesian ? "Mengirim tiket support..." : "Uploading support ticket...";
         try
         {
-            using var handler = new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false };
-            using var http = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(25) };
-            var attachmentList = new List<object>();
-            foreach (var p in _supportAttachmentPaths)
-            {
-                if (!File.Exists(p)) continue;
-                var ext = Path.GetExtension(p).ToLowerInvariant();
-                var mime = ext is ".mp4" or ".mov" ? "video/mp4" : "image/png";
-                var bytes = await File.ReadAllBytesAsync(p);
-                attachmentList.Add(new
-                {
-                    name = Path.GetFileName(p),
-                    mimeType = mime,
-                    dataBase64 = Convert.ToBase64String(bytes)
-                });
-            }
-            var attachments = attachmentList.ToArray();
+            var request = new SupportTicketRequest(
+                Category: SupportCategory,
+                Title: SupportTitle,
+                Description: SupportDescription,
+                ContactEmail: SupportContactEmail,
+                Diagnostics: $"{OsVersionLabel} | Battery {_telemetry.Percentage}% | Thermal {_telemetry.TemperatureCelsius:F1}C",
+                AttachmentPaths: _supportAttachmentPaths.ToArray());
 
-            var payload = System.Text.Json.JsonSerializer.Serialize(new
+            var result = await _supportTicketService.SubmitAsync(request);
+            if (result.Success)
             {
-                platform = "Windows",
-                category = SupportCategory,
-                appVersion = $"v{VoltGuardReleaseInfo.CurrentVersion} ({VoltGuardReleaseInfo.CurrentBuild})",
-                deviceModel = Environment.MachineName,
-                contactEmail = string.IsNullOrWhiteSpace(SupportContactEmail) ? null : SupportContactEmail.Trim(),
-                title = SupportTitle.Trim(),
-                description = SupportDescription.Trim(),
-                diagnostics = $"{OsVersionLabel} | Battery {_telemetry.Percentage}% | Thermal {_telemetry.TemperatureCelsius:F1}C",
-                attachments
-            });
-            using var content = new System.Net.Http.StringContent(payload, System.Text.Encoding.UTF8, "application/json");
-            var resp = await http.PostAsync("https://voltguard-mocha.vercel.app/api/support", content);
-            var body = await resp.Content.ReadAsStringAsync();
-            if (resp.IsSuccessStatusCode)
-            {
-                using var doc = System.Text.Json.JsonDocument.Parse(body);
-                var tid = doc.RootElement.TryGetProperty("ticketId", out var idEl) ? idEl.GetString() : "Submitted";
+                var tid = result.TicketId ?? "Submitted";
                 SupportStatusText = IsIndonesian
                     ? $"Tiket {tid} terkirim! Pantau di voltguard-mocha.vercel.app/#support."
                     : $"Ticket {tid} submitted! Track it at voltguard-mocha.vercel.app/#support.";
@@ -1088,16 +1060,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 SupportDescription = string.Empty;
                 _supportAttachmentPaths.Clear();
             }
+            else if (result.StatusCode is int code)
+            {
+                SupportStatusText = IsIndonesian
+                    ? $"Gagal mengirim (HTTP {code})."
+                    : $"Submit failed (HTTP {code}).";
+            }
             else
             {
                 SupportStatusText = IsIndonesian
-                    ? $"Gagal mengirim (HTTP {(int)resp.StatusCode})."
-                    : $"Submit failed (HTTP {(int)resp.StatusCode}).";
+                    ? $"Gagal: {result.ErrorMessage}"
+                    : $"Error: {result.ErrorMessage}";
             }
-        }
-        catch (Exception ex)
-        {
-            SupportStatusText = IsIndonesian ? $"Gagal: {ex.Message}" : $"Error: {ex.Message}";
         }
         finally
         {
@@ -1650,11 +1624,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         _historyStore.Save();
         _sleepControl.Dispose();
-        if (_settings.RestoreOnQuit)
-        {
-            _oemAdapter.TryApplyHardwareLimit(100, false);
-            _powerPlanService.RestoreInitialPlan();
-        }
+        _hardwareCoordinator.RestoreOnQuit(_settings);
     }
 
     private void SyncSleepControl()
@@ -1674,6 +1644,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _autoUpdateTimer.Tick -= OnAutoUpdateTick;
         _saveDebounceTimer.Stop();
         _saveDebounceTimer.Tick -= OnSaveDebounceTick;
+        _hardwareCoordinator.Dispose();
     }
 
     private void OnTimerTick(object? sender, EventArgs e) => _ = PollHardwareAndProcessesAsync();
@@ -1755,17 +1726,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var policy = _settings.ToPolicy(_topUpActive);
 
         var wasSailingHolding = _isSailingHolding;
-        if (telemetry.HasBattery && _settings.IsSailingEnabled)
-        {
-            if (telemetry.Percentage >= policy.EffectiveTargetLimit)
-                _isSailingHolding = true;
-            else if (telemetry.Percentage <= policy.SailingFloorPercent)
-                _isSailingHolding = false;
-        }
-        else
-        {
-            _isSailingHolding = false;
-        }
+        _isSailingHolding = HardwarePolicyCoordinator.ComputeSailingHoldState(telemetry, _settings, policy, _isSailingHolding);
 
         if (wasSailingHolding != _isSailingHolding)
             ApplyLimitToHardware();
@@ -1802,12 +1763,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         RefreshCapabilityState();
-        _guardStatus = policy.EvaluateStatus(_telemetry, _isSailingHolding, _calibration.Stage, _capabilities.SupportsHardwareChargeLimit);
-
-        if (_guardStatus == GuardStatus.ThermalPaused)
-            _powerPlanService.EnforceThermalOrDischargeProtection();
-        else
-            _powerPlanService.ReleaseThermalOrDischargeProtection();
+        _guardStatus = _hardwareCoordinator.EvaluateAndSyncPowerPlan(
+            _telemetry,
+            policy,
+            _isSailingHolding,
+            _calibration.Stage,
+            _capabilities.SupportsHardwareChargeLimit);
 
         SyncSleepControl();
 
@@ -1932,44 +1893,23 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private async Task ApplyLimitToHardwareAsync()
     {
         if (_disposed) return;
-        await _hardwareApplyLock.WaitAsync().ConfigureAwait(false);
-        try
+        var outcome = await _hardwareCoordinator.ApplyLimitAsync(_settings, _topUpActive, _isSailingHolding).ConfigureAwait(false);
+        if (_disposed || outcome is null) return;
+
+        RunOnUi(() =>
         {
             if (_disposed) return;
-            var settings = _settings;
-            var topUp = _topUpActive;
-            var sailingHolding = _isSailingHolding;
-            var policy = settings.ToPolicy(topUp);
-            var forceSailingCutoff = settings.IsLimitEnabled && settings.IsSailingEnabled && sailingHolding && !topUp;
-            var effective = topUp
-                ? 100
-                : forceSailingCutoff
-                    ? policy.SailingFloorPercent
-                    : settings.ChargeLimitPercent;
-
-            var (mode, applied, caps) = await Task.Run(() =>
-                _oemAdapter.TryApplyHardwareLimit(effective, settings.IsLimitEnabled, forceSailingCutoff)).ConfigureAwait(false);
-
-            if (_disposed) return;
-            RunOnUi(() =>
-            {
-                if (_disposed) return;
-                _controlMode = mode;
-                _oemLimitApplied = applied;
-                _capabilities = caps;
-                _oemNote = caps.GuidanceMessage;
-                OnPropertyChanged(nameof(OemNote));
-                OnPropertyChanged(nameof(SupportsHardwareChargeLimit));
-                OnPropertyChanged(nameof(EffectiveSailingChecked));
-                OnPropertyChanged(nameof(SailingCapabilityNote));
-                OnPropertyChanged(nameof(BypassCapabilitySummary));
-                NotifyLimitHighlightTags();
-            });
-        }
-        finally
-        {
-            _hardwareApplyLock.Release();
-        }
+            _controlMode = outcome.ControlMode;
+            _oemLimitApplied = outcome.OemLimitApplied;
+            _capabilities = outcome.Capabilities;
+            _oemNote = outcome.Capabilities.GuidanceMessage;
+            OnPropertyChanged(nameof(OemNote));
+            OnPropertyChanged(nameof(SupportsHardwareChargeLimit));
+            OnPropertyChanged(nameof(EffectiveSailingChecked));
+            OnPropertyChanged(nameof(SailingCapabilityNote));
+            OnPropertyChanged(nameof(BypassCapabilitySummary));
+            NotifyLimitHighlightTags();
+        });
     }
 
     private void RunOnUi(Action action)
