@@ -360,7 +360,7 @@ public sealed class LTSRegressionTests
         var root = doc.RootElement;
 
         Assert.Equal("3.1.0", root.GetProperty("version").GetString());
-        Assert.Equal("27", root.GetProperty("build").GetString());
+        Assert.Equal("28", root.GetProperty("build").GetString());
         Assert.Equal(hasBattery, root.GetProperty("hasBattery").GetBoolean());
         Assert.Equal(chargeLimitPercent, root.GetProperty("chargeLimitPercent").GetInt32());
         Assert.Equal(guardStatus.ToString(), root.GetProperty("guardStatus").GetString());
