@@ -167,7 +167,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _powerPlanService.CaptureInitialPlan();
 
-        foreach (var rule in _settings.Schedules)
+        foreach (var rule in _settings.Schedules ?? [])
             Schedules.Add(rule);
         foreach (var prof in _settings.ProcessProfiles ?? [])
             ProcessProfiles.Add(prof);
