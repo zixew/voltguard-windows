@@ -249,9 +249,9 @@ public sealed class OemChargeLimitAdapter
             {
                 using (obj)
                 {
-                    var inParams = obj.GetMethodParameters("SetConservationMode");
+                    using var inParams = obj.GetMethodParameters("SetConservationMode");
                     inParams["Data"] = enableConservation ? 1 : 0;
-                    obj.InvokeMethod("SetConservationMode", inParams, null);
+                    using var _ = obj.InvokeMethod("SetConservationMode", inParams, null);
                     return true;
                 }
             }
@@ -275,10 +275,10 @@ public sealed class OemChargeLimitAdapter
             {
                 using (obj)
                 {
-                    var inParams = obj.GetMethodParameters("DEVS");
+                    using var inParams = obj.GetMethodParameters("DEVS");
                     inParams["Device_ID"] = 0x00120057u;
                     inParams["Control_status"] = (uint)Math.Clamp(targetPercent, 60, 100);
-                    obj.InvokeMethod("DEVS", inParams, null);
+                    using var _ = obj.InvokeMethod("DEVS", inParams, null);
                     return true;
                 }
             }

@@ -23,7 +23,10 @@ public sealed class TelemetryHistoryStore
     };
 
     private readonly string _historyPath;
+    private readonly object _samplesLock = new();
+    private readonly SemaphoreSlim _saveLock = new(1, 1);
     private readonly List<TelemetrySample> _samples = [];
+    private readonly Task _initialLoadTask;
     private DateTimeOffset _lastSavedAt = DateTimeOffset.MinValue;
 
     public TelemetryHistoryStore(string? customPath = null)
@@ -32,60 +35,93 @@ public sealed class TelemetryHistoryStore
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "VoltGuard",
             "telemetry-history.json");
-        Load();
+        _initialLoadTask = LoadAsync();
     }
 
-    public IReadOnlyList<TelemetrySample> Samples => _samples;
+    public Task WaitForInitialLoadAsync() => _initialLoadTask;
+
+    public IReadOnlyList<TelemetrySample> Samples
+    {
+        get
+        {
+            lock (_samplesLock)
+                return _samples.ToArray();
+        }
+    }
 
     public void Record(BatteryTelemetry telemetry, bool forceSave = false)
     {
         if (!telemetry.HasBattery) return;
 
-        var now = DateTimeOffset.UtcNow;
-        if (_samples.Count > 0 && (now - _samples[^1].Timestamp) < TimeSpan.FromSeconds(30) && !forceSave)
-            return;
-
-        _samples.Add(new TelemetrySample(
-            Timestamp: now,
-            Percentage: telemetry.Percentage,
-            Wattage: Math.Round(telemetry.PowerWatts, 2),
-            TemperatureCelsius: telemetry.TemperatureCelsius > 0 ? Math.Round(telemetry.TemperatureCelsius, 1) : null,
-            FullChargeCapacityMwh: telemetry.FullChargeCapacityMwh,
-            DesignCapacityMwh: telemetry.DesignCapacityMwh));
-
-        PruneOldSamples(now);
-
-        if (forceSave || (now - _lastSavedAt) >= TimeSpan.FromSeconds(60))
+        bool shouldSave;
+        lock (_samplesLock)
         {
-            Save();
-            _lastSavedAt = now;
+            var now = DateTimeOffset.UtcNow;
+            if (_samples.Count > 0 && (now - _samples[^1].Timestamp) < TimeSpan.FromSeconds(30) && !forceSave)
+                return;
+
+            _samples.Add(new TelemetrySample(
+                Timestamp: now,
+                Percentage: telemetry.Percentage,
+                Wattage: Math.Round(telemetry.PowerWatts, 2),
+                TemperatureCelsius: telemetry.TemperatureCelsius > 0 ? Math.Round(telemetry.TemperatureCelsius, 1) : null,
+                FullChargeCapacityMwh: telemetry.FullChargeCapacityMwh,
+                DesignCapacityMwh: telemetry.DesignCapacityMwh));
+
+            PruneOldSamplesLocked(now);
+
+            shouldSave = forceSave || (now - _lastSavedAt) >= TimeSpan.FromSeconds(60);
+            if (shouldSave)
+                _lastSavedAt = now;
         }
+
+        if (shouldSave)
+            _ = SaveAsync();
     }
 
     public IReadOnlyList<TelemetrySample> GetWindow(TimeSpan window)
     {
         var cutoff = DateTimeOffset.UtcNow - window;
-        return _samples.Where(s => s.Timestamp >= cutoff).ToList();
+        lock (_samplesLock)
+            return _samples.Where(s => s.Timestamp >= cutoff).ToList();
     }
 
-    public void Save()
+    public void Save() => _ = SaveAsync();
+
+    public async Task SaveAsync()
     {
+        TelemetrySample[] snapshot;
+        lock (_samplesLock)
+        {
+            snapshot = _samples.ToArray();
+        }
+
+        await _saveLock.WaitAsync().ConfigureAwait(false);
         try
         {
             var dir = Path.GetDirectoryName(_historyPath)!;
             Directory.CreateDirectory(dir);
             var temp = _historyPath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(_samples, JsonOptions));
+            var json = await Task.Run(() => JsonSerializer.Serialize(snapshot, JsonOptions)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(temp, json).ConfigureAwait(false);
             File.Move(temp, _historyPath, overwrite: true);
         }
         catch { }
+        finally
+        {
+            _saveLock.Release();
+        }
     }
 
     public string ExportCsv(string destinationPath)
     {
+        TelemetrySample[] snapshot;
+        lock (_samplesLock)
+            snapshot = _samples.ToArray();
+
         var sb = new StringBuilder();
         sb.AppendLine("TimestampUtc,Percentage,PowerWatts,TemperatureCelsius,FullChargeCapacityMwh,DesignCapacityMwh");
-        foreach (var s in _samples)
+        foreach (var s in snapshot)
         {
             sb.Append(s.Timestamp.ToString("O", CultureInfo.InvariantCulture)).Append(',');
             sb.Append(s.Percentage.ToString(CultureInfo.InvariantCulture)).Append(',');
@@ -102,22 +138,34 @@ public sealed class TelemetryHistoryStore
         return destinationPath;
     }
 
-    private void Load()
+    public async Task LoadAsync()
     {
         try
         {
             if (!File.Exists(_historyPath)) return;
-            var json = File.ReadAllText(_historyPath);
-            var loaded = JsonSerializer.Deserialize<List<TelemetrySample>>(json, JsonOptions);
+            var json = await File.ReadAllTextAsync(_historyPath).ConfigureAwait(false);
+            var loaded = await Task.Run(() => JsonSerializer.Deserialize<List<TelemetrySample>>(json, JsonOptions)).ConfigureAwait(false);
             if (loaded is null) return;
-            _samples.Clear();
-            _samples.AddRange(loaded);
-            PruneOldSamples(DateTimeOffset.UtcNow);
+
+            lock (_samplesLock)
+            {
+                if (_samples.Count == 0)
+                {
+                    _samples.AddRange(loaded);
+                }
+                else
+                {
+                    var combined = loaded.Concat(_samples).OrderBy(s => s.Timestamp).ToList();
+                    _samples.Clear();
+                    _samples.AddRange(combined);
+                }
+                PruneOldSamplesLocked(DateTimeOffset.UtcNow);
+            }
         }
         catch { }
     }
 
-    private void PruneOldSamples(DateTimeOffset now)
+    private void PruneOldSamplesLocked(DateTimeOffset now)
     {
         var cutoff = now - TimeSpan.FromDays(7);
         _samples.RemoveAll(s => s.Timestamp < cutoff);

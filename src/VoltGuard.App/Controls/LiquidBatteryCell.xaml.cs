@@ -13,6 +13,7 @@ public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
     private const double CellHeight = 117.0;
 
     private readonly DispatcherTimer _waveTimer;
+    private Window? _hostWindow;
     private double _phase;
     private double _bubbleOffset;
     private double _animatedFillFraction = 0.8;
@@ -78,8 +79,24 @@ public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
         _waveTimer.Tick += OnWaveTick;
 
         IsVisibleChanged += (_, _) => UpdateTimerState();
-        Unloaded += (_, _) => _waveTimer.Stop();
-        Loaded += (_, _) => UpdateTimerState();
+        Unloaded += (_, _) =>
+        {
+            _waveTimer.Stop();
+            if (_hostWindow is not null)
+            {
+                _hostWindow.StateChanged -= OnHostStateChanged;
+                _hostWindow = null;
+            }
+        };
+        Loaded += (_, _) =>
+        {
+            if (_hostWindow is null && Window.GetWindow(this) is { } win)
+            {
+                _hostWindow = win;
+                win.StateChanged += OnHostStateChanged;
+            }
+            UpdateTimerState();
+        };
 
         BodyBorder.MouseLeftButtonDown += OnDragStart;
         BodyBorder.MouseMove += OnDragMove;
@@ -98,9 +115,12 @@ public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
         }
     }
 
+    private void OnHostStateChanged(object? sender, EventArgs e) => UpdateTimerState();
+
     private void UpdateTimerState()
     {
-        if (!IsVisible || !SystemParameters.ClientAreaAnimation)
+        var isMinimized = (_hostWindow ?? Window.GetWindow(this))?.WindowState == WindowState.Minimized;
+        if (!IsVisible || isMinimized || !SystemParameters.ClientAreaAnimation)
         {
             _waveTimer.Stop();
             return;
@@ -165,21 +185,23 @@ public partial class LiquidBatteryCell : System.Windows.Controls.UserControl
 
     private static Geometry BuildWaveGeometry(double baseY, double amplitude, double phase)
     {
-        var fig = new PathFigure { StartPoint = new Point(0, CellHeight), IsClosed = true };
-        fig.Segments.Add(new LineSegment(new Point(0, baseY + Math.Sin(phase) * amplitude), false));
-
-        const int steps = 16;
-        for (var i = 1; i <= steps; i++)
+        var geo = new StreamGeometry();
+        using (var ctx = geo.Open())
         {
-            var x = CellWidth * i / steps;
-            var angle = phase + (i / (double)steps) * Math.PI * 2.2;
-            var y = Math.Clamp(baseY + Math.Sin(angle) * amplitude, 0, CellHeight);
-            fig.Segments.Add(new LineSegment(new Point(x, y), true));
-        }
+            ctx.BeginFigure(new Point(0, CellHeight), true, true);
+            ctx.LineTo(new Point(0, baseY + Math.Sin(phase) * amplitude), false, false);
 
-        fig.Segments.Add(new LineSegment(new Point(CellWidth, CellHeight), false));
-        var geo = new PathGeometry();
-        geo.Figures.Add(fig);
+            const int steps = 16;
+            for (var i = 1; i <= steps; i++)
+            {
+                var x = CellWidth * i / steps;
+                var angle = phase + (i / (double)steps) * Math.PI * 2.2;
+                var y = Math.Clamp(baseY + Math.Sin(angle) * amplitude, 0, CellHeight);
+                ctx.LineTo(new Point(x, y), true, false);
+            }
+
+            ctx.LineTo(new Point(CellWidth, CellHeight), false, false);
+        }
         geo.Freeze();
         return geo;
     }

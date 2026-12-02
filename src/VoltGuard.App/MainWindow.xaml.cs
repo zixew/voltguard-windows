@@ -18,14 +18,28 @@ public partial class MainWindow : Window
         _vm = viewModel;
         DataContext = _vm;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
-        Loaded += (_, _) => ApplyWallpaper();
+        Loaded += (_, _) =>
+        {
+            ApplyWallpaper();
+            UpdateUiActive();
+        };
+        IsVisibleChanged += (_, _) => UpdateUiActive();
+        StateChanged += (_, _) => UpdateUiActive();
     }
+
+    private void UpdateUiActive() =>
+        _vm.IsUiActive = IsVisible && WindowState != WindowState.Minimized;
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.WallpaperScrimOpacity))
+        {
+            WallpaperScrim.Opacity = _vm.WallpaperScrimOpacity;
+            return;
+        }
+
         if (e.PropertyName is nameof(MainViewModel.UseCustomWallpaper)
-            or nameof(MainViewModel.CustomWallpaperPath)
-            or nameof(MainViewModel.WallpaperScrimOpacity))
+            or nameof(MainViewModel.CustomWallpaperPath))
             ApplyWallpaper();
     }
 
@@ -102,6 +116,8 @@ public partial class MainWindow : Window
     private void OnTierBalancedClick(object sender, RoutedEventArgs e) => _vm.ApplyProfileTier(BatteryProfileTier.Balanced);
     private void OnTierDeskClick(object sender, RoutedEventArgs e) => _vm.ApplyProfileTier(BatteryProfileTier.DeskDocked);
     private void OnTierMaxLifespanClick(object sender, RoutedEventArgs e) => _vm.ApplyProfileTier(BatteryProfileTier.MaxLifespan);
+    private void OnSaveCustomProfileClick(object sender, RoutedEventArgs e) => _vm.SaveCustomProfileCommand();
+    private void OnApplyCustomProfileClick(object sender, RoutedEventArgs e) => _vm.ApplyCustomProfileCommand();
     private void OnThermalPresetAcClick(object sender, RoutedEventArgs e) => _vm.MaxTemperatureCelsius = 40.0;
     private void OnThermalPresetTropicalClick(object sender, RoutedEventArgs e) => _vm.MaxTemperatureCelsius = 44.0;
     private void OnAttachSupportMediaClick(object sender, RoutedEventArgs e)
@@ -231,7 +247,7 @@ public partial class MainWindow : Window
             var path = _vm.ExportHealthReport(dialog.FileName);
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = path,
                     UseShellExecute = true

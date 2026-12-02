@@ -59,7 +59,7 @@ public partial class TelemetrySparkline : System.Windows.Controls.UserControl
 
     private void Redraw()
     {
-        var pts = Samples?.ToList() ?? [];
+        var pts = Samples as IReadOnlyList<double> ?? Samples?.ToList() ?? (IReadOnlyList<double>)[];
         var w = ChartCanvas.ActualWidth;
         var h = ChartCanvas.ActualHeight;
 
@@ -93,40 +93,41 @@ public partial class TelemetrySparkline : System.Windows.Controls.UserControl
         var isFlat = rawSpan < 0.25;
         var span = Math.Max(1.0, rawSpan);
 
-        var lineFig = new PathFigure { IsClosed = false };
-        var areaFig = new PathFigure { StartPoint = new Point(0, h), IsClosed = true };
+        var lineGeo = new StreamGeometry();
+        var areaGeo = new StreamGeometry();
         var lastPoint = new Point(w, h * 0.5);
 
-        for (var i = 0; i < pts.Count; i++)
+        using (var lineCtx = lineGeo.Open())
+        using (var areaCtx = areaGeo.Open())
         {
-            var x = (w - 6) * i / (pts.Count - 1);
-            var y = isFlat
-                ? h * 0.52
-                : h - 7 - ((pts[i] - min) / span) * (h - 14);
-            var p = new Point(x, y);
-            lastPoint = p;
+            areaCtx.BeginFigure(new Point(0, h), true, true);
+            for (var i = 0; i < pts.Count; i++)
+            {
+                var x = (w - 6) * i / (pts.Count - 1);
+                var y = isFlat
+                    ? h * 0.52
+                    : h - 7 - ((pts[i] - min) / span) * (h - 14);
+                var p = new Point(x, y);
+                lastPoint = p;
 
-            if (i == 0)
-            {
-                lineFig.StartPoint = p;
-                areaFig.Segments.Add(new LineSegment(p, false));
+                if (i == 0)
+                {
+                    lineCtx.BeginFigure(p, false, false);
+                    areaCtx.LineTo(p, false, false);
+                }
+                else
+                {
+                    lineCtx.LineTo(p, true, false);
+                    areaCtx.LineTo(p, true, false);
+                }
             }
-            else
-            {
-                lineFig.Segments.Add(new LineSegment(p, true));
-                areaFig.Segments.Add(new LineSegment(p, true));
-            }
+
+            areaCtx.LineTo(new Point(lastPoint.X, h), false, false);
         }
 
-        areaFig.Segments.Add(new LineSegment(new Point(lastPoint.X, h), false));
-
-        var lineGeo = new PathGeometry();
-        lineGeo.Figures.Add(lineFig);
         lineGeo.Freeze();
         LinePath.Data = lineGeo;
 
-        var areaGeo = new PathGeometry();
-        areaGeo.Figures.Add(areaFig);
         areaGeo.Freeze();
         AreaPath.Data = areaGeo;
 

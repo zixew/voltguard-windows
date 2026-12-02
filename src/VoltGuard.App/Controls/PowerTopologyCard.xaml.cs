@@ -7,6 +7,7 @@ namespace VoltGuard.App.Controls;
 public partial class PowerTopologyCard : System.Windows.Controls.UserControl
 {
     private readonly DispatcherTimer _flowTimer;
+    private Window? _hostWindow;
     private double _progress;
 
     public static readonly DependencyProperty IsAcConnectedProperty =
@@ -56,8 +57,24 @@ public partial class PowerTopologyCard : System.Windows.Controls.UserControl
         _flowTimer.Tick += OnFlowTick;
 
         IsVisibleChanged += (_, _) => UpdateTimerState();
-        Loaded += (_, _) => UpdateTimerState();
-        Unloaded += (_, _) => _flowTimer.Stop();
+        Loaded += (_, _) =>
+        {
+            if (_hostWindow is null && Window.GetWindow(this) is { } win)
+            {
+                _hostWindow = win;
+                win.StateChanged += OnHostStateChanged;
+            }
+            UpdateTimerState();
+        };
+        Unloaded += (_, _) =>
+        {
+            _flowTimer.Stop();
+            if (_hostWindow is not null)
+            {
+                _hostWindow.StateChanged -= OnHostStateChanged;
+                _hostWindow = null;
+            }
+        };
         LeftFlowCanvas.SizeChanged += (_, e) => LeftLine.X2 = e.NewSize.Width;
         RightFlowCanvas.SizeChanged += (_, e) => RightLine.X2 = e.NewSize.Width;
         UpdateLabels();
@@ -79,9 +96,12 @@ public partial class PowerTopologyCard : System.Windows.Controls.UserControl
         BatteryLabel.Text = BatteryText;
     }
 
+    private void OnHostStateChanged(object? sender, EventArgs e) => UpdateTimerState();
+
     private void UpdateTimerState()
     {
-        if (!IsVisible || !SystemParameters.ClientAreaAnimation)
+        var isMinimized = (_hostWindow ?? Window.GetWindow(this))?.WindowState == WindowState.Minimized;
+        if (!IsVisible || isMinimized || !SystemParameters.ClientAreaAnimation)
         {
             _flowTimer.Stop();
             return;

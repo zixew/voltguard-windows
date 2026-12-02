@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
@@ -21,7 +20,7 @@ public partial class InteractiveTelemetryChart : System.Windows.Controls.UserCon
             new PropertyMetadata("W", (d, _) => ((InteractiveTelemetryChart)d).Redraw()));
 
     public static readonly DependencyProperty SamplesProperty =
-        DependencyProperty.Register(nameof(Samples), typeof(ObservableCollection<double>), typeof(InteractiveTelemetryChart),
+        DependencyProperty.Register(nameof(Samples), typeof(IEnumerable<double>), typeof(InteractiveTelemetryChart),
             new PropertyMetadata(null, OnSamplesChanged));
 
     public InteractiveTelemetryChart()
@@ -41,18 +40,18 @@ public partial class InteractiveTelemetryChart : System.Windows.Controls.UserCon
         set => SetValue(UnitSuffixProperty, value);
     }
 
-    public ObservableCollection<double>? Samples
+    public IEnumerable<double>? Samples
     {
-        get => (ObservableCollection<double>?)GetValue(SamplesProperty);
+        get => (IEnumerable<double>?)GetValue(SamplesProperty);
         set => SetValue(SamplesProperty, value);
     }
 
     private static void OnSamplesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var ctrl = (InteractiveTelemetryChart)d;
-        if (e.OldValue is ObservableCollection<double> oldCol)
+        if (e.OldValue is INotifyCollectionChanged oldCol)
             oldCol.CollectionChanged -= ctrl.OnCollectionChanged;
-        if (e.NewValue is ObservableCollection<double> newCol)
+        if (e.NewValue is INotifyCollectionChanged newCol)
             newCol.CollectionChanged += ctrl.OnCollectionChanged;
         ctrl.Redraw();
     }
@@ -73,7 +72,8 @@ public partial class InteractiveTelemetryChart : System.Windows.Controls.UserCon
         _plottedPoints.Clear();
         _plottedValues.Clear();
 
-        if (Samples is null || Samples.Count == 0)
+        var list = Samples as IReadOnlyList<double> ?? Samples?.ToList();
+        if (list is null || list.Count == 0)
         {
             LineSeries.Points.Clear();
             AreaFill.Points.Clear();
@@ -82,8 +82,6 @@ public partial class InteractiveTelemetryChart : System.Windows.Controls.UserCon
             LatestBlock.Text = $"-- {UnitSuffix}";
             return;
         }
-
-        var list = Samples.ToList();
         var min = list.Min();
         var max = list.Max();
         var avg = list.Average();

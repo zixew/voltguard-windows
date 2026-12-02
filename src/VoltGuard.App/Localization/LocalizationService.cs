@@ -181,7 +181,13 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["CalStep4Title"] = "4. Hold 15%",
         ["CalStep4Sub"] = "30 min gauge",
         ["CalStep5Title"] = "5. Restore",
-        ["CalStep5Sub"] = "Daily cap"
+        ["CalStep5Sub"] = "Daily cap",
+        ["CustomProfileTitle"] = "Custom Profile",
+        ["CustomProfileSave"] = "Save Custom",
+        ["CustomProfileApply"] = "Apply Custom",
+        ["ManualDischargeLabel"] = "Manual Discharge (drain battery to target limit while plugged in, OEM-dependent)",
+        ["AutoDischargeLabel"] = "Auto Discharge (automatically bleed excess charge above limit)",
+        ["ClamshellDischargeLabel"] = "Clamshell Discharge (allow discharge when lid is closed on external display)"
     };
 
     private static readonly Dictionary<string, string> Indonesian = new(StringComparer.Ordinal)
@@ -335,6 +341,12 @@ public sealed class LocalizationService : INotifyPropertyChanged
         ["CalStep4Title"] = "4. Tahan 15%",
         ["CalStep4Sub"] = "Kalibrasi 30 mnt",
         ["CalStep5Title"] = "5. Pulihkan",
-        ["CalStep5Sub"] = "Batas harian"
+        ["CalStep5Sub"] = "Batas harian",
+        ["CustomProfileTitle"] = "Profil Kustom",
+        ["CustomProfileSave"] = "Simpan Kustom",
+        ["CustomProfileApply"] = "Pakai Kustom",
+        ["ManualDischargeLabel"] = "Manual Discharge (turunkan baterai ke batas target saat tercolok, tergantung OEM)",
+        ["AutoDischargeLabel"] = "Auto Discharge (otomatis kurangi kelebihan cas di atas batas)",
+        ["ClamshellDischargeLabel"] = "Clamshell Discharge (izinkan discharge saat layar tertutup di monitor eksternal)"
     };
 }

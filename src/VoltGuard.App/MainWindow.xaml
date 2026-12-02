@@ -427,6 +427,17 @@
                                     <Button Content="{Binding Loc[TierDesk]}" Style="{DynamicResource SecondaryButtonStyle}" Tag="{Binding TierDeskTag}" Padding="10,5" FontSize="11" Margin="0,0,6,6" Click="OnTierDeskClick"/>
                                     <Button Content="{Binding Loc[TierMaxLifespan]}" Style="{DynamicResource SecondaryButtonStyle}" Tag="{Binding TierMaxLifespanTag}" Padding="10,5" FontSize="11" Margin="0,0,0,6" Click="OnTierMaxLifespanClick"/>
                                 </WrapPanel>
+                                <Separator Margin="0,8,0,8" Background="{DynamicResource BorderBrush}"/>
+                                <DockPanel LastChildFill="False">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Loc[CustomProfileTitle]}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{Binding CustomProfileSummary}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                        <Button Content="{Binding Loc[CustomProfileSave]}" Style="{DynamicResource SecondaryButtonStyle}" Padding="10,5" FontSize="11" Margin="0,0,6,0" Click="OnSaveCustomProfileClick"/>
+                                        <Button Content="{Binding Loc[CustomProfileApply]}" Style="{DynamicResource PrimaryButtonStyle}" Padding="10,5" FontSize="11" IsEnabled="{Binding HasCustomProfile}" Click="OnApplyCustomProfileClick"/>
+                                    </StackPanel>
+                                </DockPanel>
                             </StackPanel>
                         </Border>
 
@@ -473,7 +484,11 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding Loc[PowerBypassTitle]}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                 <TextBlock Text="{Binding BypassCapabilitySummary}" FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                                <TextBlock Text="{Binding Loc[InfoDischarge]}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Loc[InfoDischarge]}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <CheckBox Content="{Binding Loc[ManualDischargeLabel]}" IsChecked="{Binding ManualDischarge, Mode=TwoWay}" Margin="0,0,0,6"/>
+                                <CheckBox Content="{Binding Loc[AutoDischargeLabel]}" IsChecked="{Binding AutoDischarge, Mode=TwoWay}" Margin="0,0,0,6"/>
+                                <CheckBox Content="{Binding Loc[ClamshellDischargeLabel]}" IsChecked="{Binding ClamshellDischarge, Mode=TwoWay}" Margin="0,0,0,8"/>
+                                <TextBlock Text="{Binding DischargeModeStatusText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
                             </StackPanel>
                         </Border>
 

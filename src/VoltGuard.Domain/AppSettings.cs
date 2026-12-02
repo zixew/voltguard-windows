@@ -29,6 +29,15 @@ public enum BatteryColorStyle
     ThemeAccent
 }
 
+public sealed record CustomChargeProfile(
+    int ChargeLimitPercent,
+    bool IsLimitEnabled,
+    bool IsSailingEnabled,
+    int SailingHysteresisPercent,
+    bool IsThermalGuardEnabled,
+    double MaxTemperatureCelsius
+);
+
 public sealed record AppSettings(
     int ChargeLimitPercent = 80,
     bool IsLimitEnabled = true,
@@ -66,7 +75,8 @@ public sealed record AppSettings(
     bool ManualDischarge = false,
     bool AutoDischarge = false,
     bool ClamshellDischarge = false,
-    bool StopChargingOnSleep = false
+    bool StopChargingOnSleep = false,
+    CustomChargeProfile? CustomProfile = null
 )
 {
     public static AppSettings Default { get; } = new(

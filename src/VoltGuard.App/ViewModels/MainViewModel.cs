@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Media;
@@ -11,6 +12,20 @@ using VoltGuard.Infrastructure;
 namespace VoltGuard.App.ViewModels;
 
 public sealed record DiagnosticCheckItem(string Title, bool Passed, string StatusText);
+
+public sealed class BatchObservableCollection<T> : ObservableCollection<T>
+{
+    public void ReplaceAll(IEnumerable<T> items)
+    {
+        CheckReentrancy();
+        Items.Clear();
+        foreach (var item in items)
+            Items.Add(item);
+        OnPropertyChanged(new PropertyChangedEventArgs("Count"));
+        OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+        OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+    }
+}
 
 public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
@@ -63,6 +78,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _isCheckingUpdates;
     private bool _isInstallingUpdate;
     private int _pollInFlight;
+    private int _elevatedTaskInstallInFlight;
+    private readonly SemaphoreSlim _hardwareApplyLock = new(1, 1);
+    private bool _isUiActive = true;
     private bool _disposed;
     private string _historyWindowMode = "Live";
     private BatteryReportSummary? _batteryReport;
@@ -83,13 +101,28 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public event Action<string, string>? NotificationRequested;
     public event Action? UpdateInstallerLaunched;
 
-    public ObservableCollection<EnergyProcessEntry> FilteredProcesses { get; } = [];
+    public BatchObservableCollection<EnergyProcessEntry> FilteredProcesses { get; } = [];
     public ObservableCollection<ScheduleRule> Schedules { get; } = [];
     public ObservableCollection<ProcessProfileRule> ProcessProfiles { get; } = [];
     public ObservableCollection<string> UpdateChangelog { get; } = [];
-    public ObservableCollection<double> WattageHistory { get; } = [];
-    public ObservableCollection<double> TemperatureHistory { get; } = [];
     public ObservableCollection<DiagnosticCheckItem> DiagnosticsResults { get; } = [];
+
+    private readonly List<double> _wattageBuffer = [];
+    private readonly List<double> _temperatureBuffer = [];
+    private IReadOnlyList<double> _wattageHistory = [];
+    private IReadOnlyList<double> _temperatureHistory = [];
+
+    public IReadOnlyList<double> WattageHistory
+    {
+        get => _wattageHistory;
+        private set { _wattageHistory = value; OnPropertyChanged(); }
+    }
+
+    public IReadOnlyList<double> TemperatureHistory
+    {
+        get => _temperatureHistory;
+        private set { _temperatureHistory = value; OnPropertyChanged(); }
+    }
 
     private BatteryHealthCoachAdvice _coachAdvice = new(CoachActionKind.None, 100, 0);
     private string _diagnosticsSummary = "Not run yet";
@@ -130,9 +163,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             Schedules.Add(rule);
         foreach (var prof in _settings.ProcessProfiles ?? [])
             ProcessProfiles.Add(prof);
-        _elevatedTaskStatusText = _scheduledTaskService.IsElevatedTaskInstalled()
-            ? (IsIndonesian ? "Kontrol hardware latar belakang aktif." : "Background hardware control active.")
-            : (IsIndonesian ? "Mode pengguna standar (klik di bawah untuk aktifkan kontrol latar belakang)." : "Standard User mode (click below to enable background hardware control).");
+        _elevatedTaskStatusText = IsIndonesian
+            ? "Mode pengguna standar (klik di bawah untuk aktifkan kontrol latar belakang)."
+            : "Standard User mode (click below to enable background hardware control).";
 
         _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _saveDebounceTimer.Tick += OnSaveDebounceTick;
@@ -145,6 +178,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (startTimers)
         {
+            _ = RefreshElevatedTaskStatusAsync();
             ApplyLimitToHardware();
             _ = PollHardwareAndProcessesAsync();
             _timer.Start();
@@ -161,10 +195,35 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string OemNote => _oemNote;
     public string CurrentVersionLabel => $"VoltGuard Windows v{VoltGuardReleaseInfo.CurrentVersion} (Build {VoltGuardReleaseInfo.CurrentBuild})";
 
+    public bool IsUiActive
+    {
+        get => _isUiActive;
+        set
+        {
+            if (_isUiActive == value) return;
+            _isUiActive = value;
+            if (value && _selectedTabIndex == 2)
+            {
+                ApplyProcessFilter();
+                _ = PollHardwareAndProcessesAsync();
+            }
+        }
+    }
+
     public int SelectedTabIndex
     {
         get => _selectedTabIndex;
-        set { _selectedTabIndex = value; OnPropertyChanged(); }
+        set
+        {
+            if (_selectedTabIndex == value) return;
+            _selectedTabIndex = value;
+            OnPropertyChanged();
+            if (value == 2 && _isUiActive)
+            {
+                ApplyProcessFilter();
+                _ = PollHardwareAndProcessesAsync();
+            }
+        }
     }
 
     public int ChargeLimitPercent
@@ -986,17 +1045,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             using var handler = new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false };
             using var http = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(25) };
-            var attachments = _supportAttachmentPaths.Where(System.IO.File.Exists).Select(p =>
+            var attachmentList = new List<object>();
+            foreach (var p in _supportAttachmentPaths)
             {
-                var ext = System.IO.Path.GetExtension(p).ToLowerInvariant();
+                if (!File.Exists(p)) continue;
+                var ext = Path.GetExtension(p).ToLowerInvariant();
                 var mime = ext is ".mp4" or ".mov" ? "video/mp4" : "image/png";
-                return new
+                var bytes = await File.ReadAllBytesAsync(p);
+                attachmentList.Add(new
                 {
-                    name = System.IO.Path.GetFileName(p),
+                    name = Path.GetFileName(p),
                     mimeType = mime,
-                    dataBase64 = Convert.ToBase64String(System.IO.File.ReadAllBytes(p))
-                };
-            }).ToArray();
+                    dataBase64 = Convert.ToBase64String(bytes)
+                });
+            }
+            var attachments = attachmentList.ToArray();
 
             var payload = System.Text.Json.JsonSerializer.Serialize(new
             {
@@ -1186,6 +1249,117 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(RecommendedTierSummary));
     }
 
+    public bool HasCustomProfile => _settings.CustomProfile is not null;
+
+    public string CustomProfileSummary
+    {
+        get
+        {
+            if (_settings.CustomProfile is not { } p)
+                return IsIndonesian ? "Belum disimpan" : "Not saved yet";
+            var sailing = p.IsSailingEnabled ? (IsIndonesian ? "Sailing Aktif" : "Sailing ON") : (IsIndonesian ? "Batas Cas" : "Limit");
+            return $"{p.ChargeLimitPercent}% · {sailing} · {p.MaxTemperatureCelsius:F0}°C";
+        }
+    }
+
+    public void SaveCustomProfileCommand()
+    {
+        var profile = new CustomChargeProfile(
+            ChargeLimitPercent: _settings.ChargeLimitPercent,
+            IsLimitEnabled: _settings.IsLimitEnabled,
+            IsSailingEnabled: _settings.IsSailingEnabled,
+            SailingHysteresisPercent: _settings.SailingHysteresisPercent,
+            IsThermalGuardEnabled: _settings.IsThermalGuardEnabled,
+            MaxTemperatureCelsius: _settings.MaxTemperatureCelsius);
+        _settings = _settings with { CustomProfile = profile };
+        _settingsStore.Save(_settings);
+        OnPropertyChanged(nameof(HasCustomProfile));
+        OnPropertyChanged(nameof(CustomProfileSummary));
+    }
+
+    public void ApplyCustomProfileCommand()
+    {
+        if (_settings.CustomProfile is not { } p) return;
+        _topUpActive = false;
+        _settings = _settings with
+        {
+            ChargeLimitPercent = Math.Clamp(p.ChargeLimitPercent, 50, 100),
+            IsLimitEnabled = p.IsLimitEnabled,
+            IsSailingEnabled = p.IsSailingEnabled,
+            SailingHysteresisPercent = Math.Clamp(p.SailingHysteresisPercent, 2, 15),
+            IsThermalGuardEnabled = p.IsThermalGuardEnabled,
+            MaxTemperatureCelsius = Math.Clamp(p.MaxTemperatureCelsius, 35.0, 55.0)
+        };
+        _settingsStore.Save(_settings);
+        ApplyLimitToHardware();
+        OnPropertyChanged(nameof(TopUpActive));
+        OnPropertyChanged(nameof(ChargeLimitPercent));
+        OnPropertyChanged(nameof(IsLimitEnabled));
+        OnPropertyChanged(nameof(EffectiveSailingChecked));
+        OnPropertyChanged(nameof(SailingHysteresisPercent));
+        OnPropertyChanged(nameof(IsThermalGuardEnabled));
+        OnPropertyChanged(nameof(MaxTemperatureCelsius));
+        OnPropertyChanged(nameof(LimitSummaryText));
+        OnPropertyChanged(nameof(SailingRangeText));
+        OnPropertyChanged(nameof(RecommendedTierSummary));
+        NotifyLimitHighlightTags();
+    }
+
+    public bool ManualDischarge
+    {
+        get => _settings.ManualDischarge;
+        set
+        {
+            if (_settings.ManualDischarge == value) return;
+            _settings = _settings with { ManualDischarge = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DischargeModeStatusText));
+        }
+    }
+
+    public bool AutoDischarge
+    {
+        get => _settings.AutoDischarge;
+        set
+        {
+            if (_settings.AutoDischarge == value) return;
+            _settings = _settings with { AutoDischarge = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DischargeModeStatusText));
+        }
+    }
+
+    public bool ClamshellDischarge
+    {
+        get => _settings.ClamshellDischarge;
+        set
+        {
+            if (_settings.ClamshellDischarge == value) return;
+            _settings = _settings with { ClamshellDischarge = value };
+            _settingsStore.Save(_settings);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DischargeModeStatusText));
+        }
+    }
+
+    public string DischargeModeStatusText
+    {
+        get
+        {
+            var active = new List<string>(3);
+            if (_settings.ManualDischarge) active.Add("Manual");
+            if (_settings.AutoDischarge) active.Add("Auto");
+            if (_settings.ClamshellDischarge) active.Add("Clamshell");
+            if (active.Count == 0)
+                return IsIndonesian ? "Mode Discharge: Nonaktif" : "Discharge Mode: Inactive";
+            return IsIndonesian
+                ? $"Mode Discharge Aktif: {string.Join(", ", active)}"
+                : $"Active Discharge Modes: {string.Join(", ", active)}";
+        }
+    }
+
     public void ToggleLimitCommand() => IsLimitEnabled = !IsLimitEnabled;
     public void ToggleTopUpCommand() => TopUpActive = _telemetry.HasBattery && !TopUpActive;
 
@@ -1256,8 +1430,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void TerminateEnergyProcess(EnergyProcessEntry entry)
     {
-        if (_processMonitor.TryTerminateProcess(entry.ProcessId))
-            _ = PollHardwareAndProcessesAsync();
+        var pid = entry.ProcessId;
+        _ = Task.Run(() =>
+        {
+            if (_disposed) return;
+            if (_processMonitor.TryTerminateProcess(pid))
+                RunOnUi(() => _ = PollHardwareAndProcessesAsync());
+        });
     }
 
     public async Task CheckForUpdatesAsync()
@@ -1324,10 +1503,41 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(ShowOnboarding));
     }
 
+    private async Task RefreshElevatedTaskStatusAsync()
+    {
+        var installed = await Task.Run(() => _scheduledTaskService.IsElevatedTaskInstalled()).ConfigureAwait(false);
+        if (_disposed) return;
+        RunOnUi(() =>
+        {
+            if (_disposed) return;
+            ElevatedTaskStatusText = installed
+                ? (IsIndonesian ? "Kontrol hardware latar belakang aktif." : "Background hardware control active.")
+                : (IsIndonesian ? "Mode pengguna standar (klik di bawah untuk aktifkan kontrol latar belakang)." : "Standard User mode (click below to enable background hardware control).");
+        });
+    }
+
     public void InstallElevatedOemTaskCommand()
     {
-        var (_, msg) = _scheduledTaskService.InstallElevatedTask();
-        ElevatedTaskStatusText = msg;
+        if (Interlocked.CompareExchange(ref _elevatedTaskInstallInFlight, 1, 0) != 0)
+            return;
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var (_, msg) = _scheduledTaskService.InstallElevatedTask();
+                if (_disposed) return;
+                RunOnUi(() =>
+                {
+                    if (!_disposed)
+                        ElevatedTaskStatusText = msg;
+                });
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _elevatedTaskInstallInFlight, 0);
+            }
+        });
     }
 
     public void AddProcessProfileCommand()
@@ -1360,14 +1570,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var points = _historyStore.GetWindow(span);
         if (points.Count == 0) return;
 
-        WattageHistory.Clear();
-        TemperatureHistory.Clear();
+        _wattageBuffer.Clear();
+        _temperatureBuffer.Clear();
         foreach (var p in points.TakeLast(60))
         {
-            WattageHistory.Add(Math.Round(Math.Abs(p.Wattage), 1));
+            _wattageBuffer.Add(Math.Round(Math.Abs(p.Wattage), 1));
             if (p.TemperatureCelsius is > 0)
-                TemperatureHistory.Add(Math.Round(p.TemperatureCelsius.Value, 1));
+                _temperatureBuffer.Add(Math.Round(p.TemperatureCelsius.Value, 1));
         }
+
+        WattageHistory = _wattageBuffer.ToArray();
+        TemperatureHistory = _temperatureBuffer.ToArray();
     }
 
     public async Task InstallUpdateAsync()
@@ -1508,21 +1721,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var mode = _controlMode;
             var oemApplied = _oemLimitApplied;
+            var energyTabActive = _isUiActive && _selectedTabIndex == 2;
+            var needProcessSample = energyTabActive || ProcessProfiles.Any(p => p.IsEnabled);
             var (telemetry, processes) = await Task.Run(() =>
             {
                 var vendor = _oemAdapter.DetectManufacturer();
                 var snap = _telemetryProvider.ReadTelemetry(vendor, mode, oemApplied);
-                var procs = _processMonitor.SampleTopProcesses();
+                var procs = needProcessSample ? _processMonitor.SampleTopProcesses() : null;
                 return (snap, procs);
             });
 
             if (_disposed) return;
 
             ApplyTelemetrySnapshot(telemetry);
-            _allProcesses = processes;
-            ApplyProcessFilter();
+            if (processes is not null)
+            {
+                _allProcesses = processes;
+                if (energyTabActive)
+                    ApplyProcessFilter();
+                EvaluateProcessProfiles(processes);
+            }
             EvaluateSchedules();
-            EvaluateProcessProfiles(processes);
         }
         finally
         {
@@ -1569,13 +1788,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _historyStore.Record(telemetry);
             if (_historyWindowMode == "Live")
             {
-                WattageHistory.Add(Math.Round(Math.Abs(telemetry.PowerWatts), 1));
-                if (WattageHistory.Count > 30) WattageHistory.RemoveAt(0);
+                _wattageBuffer.Add(Math.Round(Math.Abs(telemetry.PowerWatts), 1));
+                if (_wattageBuffer.Count > 30) _wattageBuffer.RemoveAt(0);
+                WattageHistory = _wattageBuffer.ToArray();
 
                 if (telemetry.TemperatureCelsius > 0)
                 {
-                    TemperatureHistory.Add(Math.Round(telemetry.TemperatureCelsius, 1));
-                    if (TemperatureHistory.Count > 30) TemperatureHistory.RemoveAt(0);
+                    _temperatureBuffer.Add(Math.Round(telemetry.TemperatureCelsius, 1));
+                    if (_temperatureBuffer.Count > 30) _temperatureBuffer.RemoveAt(0);
+                    TemperatureHistory = _temperatureBuffer.ToArray();
                 }
             }
         }
@@ -1661,12 +1882,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void ApplyProcessFilter()
     {
-        FilteredProcesses.Clear();
-        foreach (var item in _allProcesses)
-        {
-            if (_energyFilter == "All" || item.Impact.ToString() == _energyFilter)
-                FilteredProcesses.Add(item);
-        }
+        var filtered = _energyFilter == "All"
+            ? _allProcesses
+            : _allProcesses.Where(item => item.Impact.ToString() == _energyFilter);
+        FilteredProcesses.ReplaceAll(filtered);
     }
 
     private void EvaluateSchedules()
@@ -1708,26 +1927,58 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ApplyLimitToHardware();
     }
 
-    private void ApplyLimitToHardware()
+    private void ApplyLimitToHardware() => _ = ApplyLimitToHardwareAsync();
+
+    private async Task ApplyLimitToHardwareAsync()
     {
-        var policy = _settings.ToPolicy(_topUpActive);
-        var forceSailingCutoff = _settings.IsLimitEnabled && _settings.IsSailingEnabled && _isSailingHolding && !_topUpActive;
-        var effective = _topUpActive
-            ? 100
-            : forceSailingCutoff
-                ? policy.SailingFloorPercent
-                : _settings.ChargeLimitPercent;
-        var (mode, applied, caps) = _oemAdapter.TryApplyHardwareLimit(effective, _settings.IsLimitEnabled, forceSailingCutoff);
-        _controlMode = mode;
-        _oemLimitApplied = applied;
-        _capabilities = caps;
-        _oemNote = caps.GuidanceMessage;
-        OnPropertyChanged(nameof(OemNote));
-        OnPropertyChanged(nameof(SupportsHardwareChargeLimit));
-        OnPropertyChanged(nameof(EffectiveSailingChecked));
-        OnPropertyChanged(nameof(SailingCapabilityNote));
-        OnPropertyChanged(nameof(BypassCapabilitySummary));
-        NotifyLimitHighlightTags();
+        if (_disposed) return;
+        await _hardwareApplyLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_disposed) return;
+            var settings = _settings;
+            var topUp = _topUpActive;
+            var sailingHolding = _isSailingHolding;
+            var policy = settings.ToPolicy(topUp);
+            var forceSailingCutoff = settings.IsLimitEnabled && settings.IsSailingEnabled && sailingHolding && !topUp;
+            var effective = topUp
+                ? 100
+                : forceSailingCutoff
+                    ? policy.SailingFloorPercent
+                    : settings.ChargeLimitPercent;
+
+            var (mode, applied, caps) = await Task.Run(() =>
+                _oemAdapter.TryApplyHardwareLimit(effective, settings.IsLimitEnabled, forceSailingCutoff)).ConfigureAwait(false);
+
+            if (_disposed) return;
+            RunOnUi(() =>
+            {
+                if (_disposed) return;
+                _controlMode = mode;
+                _oemLimitApplied = applied;
+                _capabilities = caps;
+                _oemNote = caps.GuidanceMessage;
+                OnPropertyChanged(nameof(OemNote));
+                OnPropertyChanged(nameof(SupportsHardwareChargeLimit));
+                OnPropertyChanged(nameof(EffectiveSailingChecked));
+                OnPropertyChanged(nameof(SailingCapabilityNote));
+                OnPropertyChanged(nameof(BypassCapabilitySummary));
+                NotifyLimitHighlightTags();
+            });
+        }
+        finally
+        {
+            _hardwareApplyLock.Release();
+        }
+    }
+
+    private void RunOnUi(Action action)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+            action();
+        else
+            _ = dispatcher.InvokeAsync(action);
     }
 
     private void RefreshChangelogList()
