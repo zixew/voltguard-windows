@@ -27,8 +27,19 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => UpdateUiActive();
     }
 
-    private void UpdateUiActive() =>
+    private void UpdateUiActive()
+    {
         _vm.IsUiActive = IsVisible && WindowState != WindowState.Minimized;
+        if (!IsVisible)
+        {
+            if (WallpaperImage.Source != null)
+                WallpaperImage.Source = null;
+        }
+        else if (WallpaperImage.Source == null && _vm.UseCustomWallpaper)
+        {
+            ApplyWallpaper();
+        }
+    }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
