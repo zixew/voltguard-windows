@@ -7,8 +7,8 @@ namespace VoltGuard.Domain;
 
 public static class VoltGuardReleaseInfo
 {
-    public const string CurrentVersion = "3.0.3";
-    public const string CurrentBuild = "27";
+    public const string CurrentVersion = "3.1.0";
+    public const string CurrentBuild = "28";
     public const string WebsiteUrl = "https://voltguard-mocha.vercel.app";
     public const string AppcastUrl = "https://voltguard-mocha.vercel.app/appcast-windows.json";
     public const string GitHubLatestReleaseApi = "https://api.github.com/repos/zixew/voltguard-windows/releases/latest";
