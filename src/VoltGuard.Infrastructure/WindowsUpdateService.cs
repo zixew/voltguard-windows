@@ -119,8 +119,9 @@ public sealed class WindowsUpdateService
             return (false, "Missing or untrusted verified update package in manifest.");
 
         var cleanVersion = update.LatestVersion.Trim().TrimStart('v', 'V');
-        Directory.CreateDirectory(UpdatesDirectory);
-        var installerPath = Path.Combine(UpdatesDirectory, $"VoltGuard-Windows-Setup-{cleanVersion}.exe");
+        var stagedDir = Path.Combine(UpdatesDirectory, Path.GetRandomFileName());
+        Directory.CreateDirectory(stagedDir);
+        var installerPath = Path.Combine(stagedDir, $"VoltGuard-Windows-Setup-{cleanVersion}.exe");
         var tempPath = installerPath + ".tmp";
 
         try
