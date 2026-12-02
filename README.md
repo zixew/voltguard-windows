@@ -1,37 +1,19 @@
-# VoltGuard for Windows — Effortless Laptop Battery Care
+# VoltGuard for Windows (v3.1.0)
 
-**VoltGuard for Windows** helps protect your Windows 10/11 laptop battery from premature aging, overheating, and constant 100% charging stress.
+Battery charge guard, thermal protection, and guided calibration for Windows 10 and 11 laptops.
 
----
+## Core Capabilities
+- **Hardware Charge Limit & Alerts**: Applies built-in battery caps on supported Lenovo and ASUS laptops, or triggers real-time unplug alerts on any Windows PC.
+- **Custom Profile & Discharge Controls**: Save and apply Custom Profiles alongside Manual, Automatic, and Clamshell Discharge modes.
+- **Thermal Guard & Calibration**: Monitors system temperature, switches to Power Saver above your threshold, and runs a 5-stage battery calibration flow.
+- **System Tray & Precision Volt Dial**: Quick limit controls and live wattages from the system tray with zero UI-thread freezes (`Task.Run` WMI and `StreamGeometry` charts).
+- **Verified In-App Updates**: Checks SHA-256 checksums before running the silent installer.
 
-## How to Use VoltGuard in 3 Easy Steps
+## Quick Start
+1. Download `VoltGuard-Windows-Setup.exe` from [GitHub Releases](https://github.com/zixew/voltguard-windows/releases/latest/download/VoltGuard-Windows-Setup.exe) or [voltguard-mocha.vercel.app](https://voltguard-mocha.vercel.app/#download).
+2. Run the installer and pick a profile (`Travel 100%`, `Balanced 80%`, `Desk Docked 75%`, `Max Lifespan 60%`, or Custom).
+3. Use the system tray Precision Volt Dial icon for 1-click limit switches.
 
-1. **Install & Pick a Preset**: Launch VoltGuard and choose **Daily Desk (80%)** or **Tropical / Non-AC Room (44°C)**.
-2. **Automatic Protection**: On supported laptops (like Lenovo and ASUS), VoltGuard limits charging automatically. On other brands (Acer, Dell, HP, MSI), VoltGuard alerts you when to unplug or guides you to your laptop's built-in OEM charge limit setting.
-3. **Check Battery Health Anytime**: Scan your Windows Battery Report in one click to see real battery capacity and wear.
-
----
-
-## Quick Recommended Settings
-
-| Your Daily Routine | Recommended Preset | Why It Helps |
-| :--- | :--- | :--- |
-| Plugged in at a desk (AC room) | **Daily Desk · 80% Cap & 40°C** | Reduces battery wear during long work or gaming sessions. |
-| Warm / Non-AC Tropical Room | **Tropical · 80% Cap & 44°C** | Tuned for warm 28–33°C rooms so Power Saver doesn't trigger too early. |
-| Going out / Traveling | **Travel · 100% Top Up** | Temporarily allows a full 100% charge once before your trip. |
-
----
-
-## Every Feature Explained Simply
-
-- **Charge Guard & Unplug Alerts**: Alerts you at 80% (or limits charging automatically on supported laptops) so your battery doesn't sit at 100% all day.
-- **Thermal Guard**: Watches your laptop's heat and switches Windows to Power Saver if temperatures climb too high.
-- **Live Power Flow & Battery Report**: Shows real-time charging speed and lets you view your laptop's official Battery Health history.
-- **Silent App Updates & Support**: Updates cleanly in the background with real-time progress, plus built-in **Contact Support** to attach screenshots or videos.
-
----
-
-## Download & Ecosystem
-- **Download Windows Installer**: [https://voltguard-mocha.vercel.app/#download](https://voltguard-mocha.vercel.app/#download)
-- **VoltGuard for macOS**: [zixew/voltguard](https://github.com/zixew/voltguard)
-- **VoltGuard for iPhone & iPad**: [zixew/voltguard-iOS](https://github.com/zixew/voltguard-iOS)
+## VoltGuard Ecosystem
+- **macOS**: [zixew/voltguard](https://github.com/zixew/voltguard)
+- **iPhone & iPad**: [zixew/voltguard-ios](https://github.com/zixew/voltguard-ios)
