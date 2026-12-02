@@ -2,27 +2,36 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Width="32" Height="32">
-    <Border CornerRadius="8" BorderBrush="#7DD3FC" BorderThickness="1">
-        <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#F0F9FF" Offset="0"/>
-                <GradientStop Color="#C9E9FE" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.Background>
-        <Viewbox Stretch="Uniform" Margin="4">
+    <Border CornerRadius="8" Background="#0F1729" BorderBrush="#1E293B" BorderThickness="1">
+        <Viewbox Stretch="Uniform" Margin="2">
             <Canvas Width="32" Height="32">
-                <!-- Unified Prism Shield Emblem -->
-                <Path Data="M 16,4 L 26,8.2 L 24.8,17.2 C 23.8,23.2 20.2,26.8 16,28.6 C 11.8,26.8 8.2,23.2 7.2,17.2 L 6,8.2 Z">
-                    <Path.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#0284C7" Offset="0"/>
-                            <GradientStop Color="#3898EC" Offset="1"/>
+                <!-- Precision Volt Dial Track (270-deg arc from 135° to 45°) -->
+                <Path Data="M 8.93,23.07 A 10,10 0 1 1 23.07,23.07"
+                      Stroke="#1E293B"
+                      StrokeThickness="2.8"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"/>
+                <!-- Active 80% Dial Arc (#1D4ED8 -> #60A5FA) -->
+                <Path Data="M 8.93,23.07 A 10,10 0 1 1 25.88,14.44"
+                      StrokeThickness="2.8"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round">
+                    <Path.Stroke>
+                        <LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+                            <GradientStop Color="#1D4ED8" Offset="0"/>
+                            <GradientStop Color="#60A5FA" Offset="1"/>
                         </LinearGradientBrush>
-                    </Path.Fill>
+                    </Path.Stroke>
                 </Path>
-                <!-- Crisp White Bolt -->
-                <Path Data="M 17.6,10.8 L 13.0,16.8 L 16.0,16.8 L 14.6,22.2 L 19.2,16.2 L 16.2,16.2 Z"
-                      Fill="#FFFFFF"/>
+                <!-- White Stop Dot at 80% -->
+                <Ellipse Canvas.Left="24.08" Canvas.Top="12.64" Width="3.6" Height="3.6" Fill="#F8FAFC"/>
+                <!-- Crisp V Core -->
+                <Path Data="M 11.8,12.2 L 16,21.2 L 20.2,12.2"
+                      Stroke="#F8FAFC"
+                      StrokeThickness="2.4"
+                      StrokeLineJoin="Round"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"/>
             </Canvas>
         </Viewbox>
     </Border>

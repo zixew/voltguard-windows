@@ -47,7 +47,7 @@ public sealed class TrayIconController : IDisposable
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add(quitItem);
 
-        _brandIcon = CreateBrandShieldIcon();
+        _brandIcon = CreatePrecisionVoltDialIcon();
         _notifyIcon = new NotifyIcon
         {
             Text = "VoltGuard",
@@ -158,7 +158,7 @@ public sealed class TrayIconController : IDisposable
         }
     }
 
-    public static Icon CreateBrandShieldIcon()
+    public static Icon CreatePrecisionVoltDialIcon()
     {
         const int size = 32;
         using var bmp = new Bitmap(size, size);
@@ -167,50 +167,55 @@ public sealed class TrayIconController : IDisposable
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.Clear(Color.Transparent);
 
-        // Bright Ice-Sky rounded badge (#F0F9FF -> #C9E9FE) with #7DD3FC border
+        // Deep Navy rounded badge (#0F1729) with subtle slate border (#1E293B)
         var badgeRect = new RectangleF(0.5f, 0.5f, size - 1f, size - 1f);
         using var badgePath = CreateRoundedRectPath(badgeRect.X, badgeRect.Y, badgeRect.Width, badgeRect.Height, 8f);
-        using var badgeBrush = new LinearGradientBrush(
-            new PointF(0, 0),
-            new PointF(size, size),
-            Color.FromArgb(0xF0, 0xF9, 0xFF),
-            Color.FromArgb(0xC9, 0xE9, 0xFE));
+        using var badgeBrush = new SolidBrush(Color.FromArgb(0x0F, 0x17, 0x29));
         g.FillPath(badgeBrush, badgePath);
 
-        using var borderPen = new Pen(Color.FromArgb(0x7D, 0xD3, 0xFC), 1f);
+        using var borderPen = new Pen(Color.FromArgb(0x1E, 0x29, 0x3B), 1f);
         g.DrawPath(borderPen, badgePath);
 
-        // Unified Prism Shield (#0284C7 -> #3898EC)
-        using var shieldPath = new GraphicsPath();
-        shieldPath.AddLines(new PointF[]
+        // 270-degree dial track (radius 10 centered at 16,16 => rect 6,6,20,20)
+        var dialRect = new RectangleF(6f, 6f, 20f, 20f);
+        using var trackPen = new Pen(Color.FromArgb(0x1E, 0x29, 0x3B), 2.8f)
         {
-            new(16f, 5.5f),
-            new(24.8f, 9.4f),
-            new(23.6f, 17.6f),
-            new(16f, 26.5f),
-            new(8.4f, 17.6f),
-            new(7.2f, 9.4f)
-        });
-        shieldPath.CloseFigure();
-        using var shieldBrush = new LinearGradientBrush(
-            new PointF(7f, 5.5f),
-            new PointF(25f, 26.5f),
-            Color.FromArgb(0x02, 0x84, 0xC7),
-            Color.FromArgb(0x38, 0x98, 0xEC));
-        g.FillPath(shieldBrush, shieldPath);
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round
+        };
+        g.DrawArc(trackPen, dialRect, 135f, 270f);
 
-        // Crisp white bolt (#FFFFFF)
-        PointF[] boltPoints =
+        // Active 80% dial arc (216° sweep from 135°, #1D4ED8 -> #60A5FA)
+        using var arcBrush = new LinearGradientBrush(
+            new PointF(6f, 26f),
+            new PointF(26f, 6f),
+            Color.FromArgb(0x1D, 0x4E, 0xD8),
+            Color.FromArgb(0x60, 0xA5, 0xFA));
+        using var arcPen = new Pen(arcBrush, 2.8f)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round
+        };
+        g.DrawArc(arcPen, dialRect, 135f, 216f);
+
+        // White stop dot at 80% (351°)
+        using var dotBrush = new SolidBrush(Color.FromArgb(0xF8, 0xFA, 0xFC));
+        g.FillEllipse(dotBrush, 25.88f - 1.9f, 14.44f - 1.9f, 3.8f, 3.8f);
+
+        // Crisp V core (#F8FAFC)
+        PointF[] vPoints =
         [
-            new(17.5f, 10.8f),
-            new(13.0f, 16.8f),
-            new(16.0f, 16.8f),
-            new(14.6f, 22.0f),
-            new(19.0f, 16.0f),
-            new(16.1f, 16.0f)
+            new(11.8f, 12.2f),
+            new(16.0f, 21.2f),
+            new(20.2f, 12.2f)
         ];
-        using var boltBrush = new SolidBrush(Color.White);
-        g.FillPolygon(boltBrush, boltPoints);
+        using var vPen = new Pen(Color.FromArgb(0xF8, 0xFA, 0xFC), 2.4f)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round
+        };
+        g.DrawLines(vPen, vPoints);
 
         var hIcon = bmp.GetHicon();
         try
